@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AlertTriangle, RefreshCw } from "lucide-svelte";
+  import { AlertTriangle, RefreshCw } from "@lucide/svelte";
   import type { Card } from "../../types";
   import { t } from "../../i18n";
   import { logService } from "../../services/logService.svelte";

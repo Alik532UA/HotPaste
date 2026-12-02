@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getState, closeIconPicker } from "../stores/appState.svelte";
-  import { Search, Smile, Type, X, Upload } from "lucide-svelte";
-  import * as LucideIcons from "lucide-svelte";
+  import { Search, Smile, Type, X, Upload } from "@lucide/svelte";
+  import * as LucideIcons from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
   import SearchInput from "./ui/SearchInput.svelte";
   import { t } from "../i18n";
@@ -19,7 +19,7 @@
   let activeEmojiCategory = $state("smileys");
 
   const lucideIconNames = Object.keys(LucideIcons).filter(
-    (name) => name !== "createLucideIcon" && name !== "default" && typeof (LucideIcons as any)[name] === "function"
+    (name) => name !== "Icon" && name !== "createLucideIcon" && name !== "default" && typeof (LucideIcons as any)[name] === "function"
   );
 
   const lucideCategories: Record<string, string[]> = {

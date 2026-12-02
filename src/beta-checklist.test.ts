@@ -140,7 +140,7 @@ const HANDLED_KEYS = new Set<string>([
  *
  * Читається РОЗМІТКА, а не весь файл: у `script` лежать типи (`HTMLElement`) і
  * назви, які на екран не потрапляють. І окремо відкидаються піктограми з
- * `lucide-svelte`: вони теж пишуться з великої літери й теж стоять у розмітці,
+ * `@lucide/svelte`: вони теж пишуться з великої літери й теж стоять у розмітці,
  * але екраном не є — окремий пункт чеклиста «чи намальована шестерня» був би
  * роботою без наслідку.
  */
@@ -152,7 +152,7 @@ const APP_MARKUP = APP_SOURCE.slice(APP_SOURCE.indexOf("</script>")).replace(
 const ICON_NAMES = new Set(
   [
     ...APP_SOURCE.matchAll(
-      /import\s*\{([^}]*)\}\s*from\s*['"]lucide-svelte['"]/g,
+      /import\s*\{([^}]*)\}\s*from\s*['"]@lucide\/svelte['"]/g,
     ),
   ]
     .flatMap((m) => m[1].split(","))

@@ -20,7 +20,7 @@
     LogOut,
     Link,
     Terminal,
-  } from "lucide-svelte";
+  } from "@lucide/svelte";
   import { startMenuState } from "../states/StartMenuState.svelte";
   import { fsState } from "../stores/fileSystemState.svelte";
   import { uiState } from "../stores/uiState.svelte";

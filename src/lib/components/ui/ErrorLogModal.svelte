@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { focusTrap } from '../../utils/focusTrap';
 	import { logService, type LogLevel } from '../../services/logService.svelte';
-	import { AlertCircle, AlertTriangle, Bug, Check, Copy, Info, Trash2, X } from 'lucide-svelte';
+	import { AlertCircle, AlertTriangle, Bug, Check, Copy, Info, Trash2, X } from '@lucide/svelte';
 	import { onDestroy } from 'svelte';
 
 	interface Props {

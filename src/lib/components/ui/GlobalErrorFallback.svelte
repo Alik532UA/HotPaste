@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AlertOctagon, RefreshCcw } from "lucide-svelte";
+  import { AlertOctagon, RefreshCcw } from "@lucide/svelte";
   import { t } from "../../i18n";
   import { errorToMessageKey } from "../../errors";
   import { logService } from "../../services/logService.svelte";

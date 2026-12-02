@@ -72,7 +72,7 @@
     Citrus,
     Leaf,
     Ban,
-  } from "lucide-svelte";
+  } from "@lucide/svelte";
 
   const appState = getState();
 

@@ -11,7 +11,7 @@
     Power,
     Zap,
     Type,
-  } from "lucide-svelte";
+  } from "@lucide/svelte";
   import { uiState } from "../stores/uiState.svelte";
   import { configState } from "../stores/configState.svelte";
   import { openHotkeyPicker } from "../stores/appState.svelte";

@@ -54,9 +54,9 @@
         const kebabName = toKebabCase(rawIconName);
         
         // Use eager: false to load as separate chunks. 
-        // Vite knows how to resolve 'lucide-svelte/dist/icons/*.js'
-        const icons = import.meta.glob('/node_modules/lucide-svelte/dist/icons/*.js');
-        const path = `/node_modules/lucide-svelte/dist/icons/${kebabName}.js`;
+        // Vite knows how to resolve '@lucide/svelte/dist/icons/*.js'
+        const icons = import.meta.glob('/node_modules/@lucide/svelte/dist/icons/*.js');
+        const path = `/node_modules/@lucide/svelte/dist/icons/${kebabName}.js`;
         
         if (icons[path]) {
             icons[path]().then((module: any) => {

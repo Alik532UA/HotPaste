@@ -2,7 +2,7 @@
     import { versionStore } from "../../stores/versionStore.svelte";
     import { applyUpdateAndDeepClean, skipUpdate } from "../../services/versionService";
     import { isTauri as isTauriRuntime } from "../../utils/runtime";
-    import { RefreshCw, X, AlertOctagon, Power } from "lucide-svelte";
+    import { RefreshCw, X, AlertOctagon, Power } from "@lucide/svelte";
 
     const isTauri = isTauriRuntime();
 </script>

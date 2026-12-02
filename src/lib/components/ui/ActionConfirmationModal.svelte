@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fade, scale } from "svelte/transition";
   import { uiState } from "../../stores/uiState.svelte";
-  import { Check, X, MousePointer2, Keyboard } from "lucide-svelte";
+  import { Check, X, MousePointer2, Keyboard } from "@lucide/svelte";
   import { t } from "../../i18n";
   import IconRenderer from "./IconRenderer.svelte";
 

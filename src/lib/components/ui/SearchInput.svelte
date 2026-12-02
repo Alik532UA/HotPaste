@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Search, X } from "lucide-svelte";
+  import { Search, X } from "@lucide/svelte";
   import Input from "./Input.svelte";
   import { t } from "../../i18n";
 

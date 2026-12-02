@@ -14,8 +14,8 @@
     moveCardToTab,
   } from "../stores/appState.svelte";
   import { uiState } from "../stores/uiState.svelte";
-  import { Plus, Search, X, CheckSquare, ChevronDown } from "lucide-svelte";
-  import * as icons from "lucide-svelte";
+  import { Plus, Search, X, CheckSquare, ChevronDown } from "@lucide/svelte";
+  import * as icons from "@lucide/svelte";
   import SearchInput from "./ui/SearchInput.svelte";
   import type { ComponentType } from "svelte";
   import type { Tab } from "../types";

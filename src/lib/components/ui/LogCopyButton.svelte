@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Copy, Check, Bug, Trash2, EyeOff } from 'lucide-svelte';
+	import { Copy, Check, Bug, Trash2, EyeOff } from '@lucide/svelte';
 	import { logService } from '../../services/logService.svelte';
 	import { debugMode } from '../../services/debugMode.svelte';
 	import ErrorLogModal from './ErrorLogModal.svelte';

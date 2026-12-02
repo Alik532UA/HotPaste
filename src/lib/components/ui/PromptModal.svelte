@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fade, scale } from "svelte/transition";
   import { uiState } from "../../stores/uiState.svelte";
-  import { Check, X } from "lucide-svelte";
+  import { Check, X } from "@lucide/svelte";
   import { t } from "../../i18n";
   import Input from "./Input.svelte";
 

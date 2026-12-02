@@ -1,13 +1,13 @@
 <script lang="ts">
-    import type { ComponentType } from 'svelte';
-    import { ChevronDown, Check } from 'lucide-svelte';
+    import type { Component } from 'svelte';
+    import { ChevronDown, Check } from '@lucide/svelte';
     import { fade, fly } from 'svelte/transition';
     import { sanitizeSvg } from '../../security/sanitize';
 
     interface Option {
         id: string;
         label: string;
-        icon?: ComponentType<any>;
+        icon?: Component<any>;
         iconClass?: string;
         fontFamily?: string;
         originIcon?: string;

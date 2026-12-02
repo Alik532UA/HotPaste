@@ -4,7 +4,7 @@
     import { isTauri } from '../../utils/runtime';
     import { logService } from '../../services/logService.svelte';
     import { CHECK_EVERY_MS, createUpdateSchedule } from '../../services/updateCheck';
-    import { RefreshCw, X } from 'lucide-svelte';
+    import { RefreshCw, X } from '@lucide/svelte';
 
     /**
      * ПРОПОЗИЦІЯ ОНОВИТИСЯ — саме пропозиція, а не оновлення.

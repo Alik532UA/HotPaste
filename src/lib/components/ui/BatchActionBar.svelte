@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Trash2, MoveRight, X, CheckSquare } from "lucide-svelte";
+  import { Trash2, MoveRight, X, CheckSquare } from "@lucide/svelte";
   import { getState, deleteSelectedCards, moveSelectedCardsToTab, clearSelection } from "../../stores/appState.svelte";
   import { t } from "../../i18n";
   import { fly } from "svelte/transition";

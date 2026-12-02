@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ClipboardCheck, Play, FolderOpen } from "lucide-svelte";
+    import { ClipboardCheck, Play, FolderOpen } from "@lucide/svelte";
     import HeroIcon from "./ui/HeroIcon.svelte";
     import { connectDirectory, connectDefaultProject, resumeSavedDirectory } from "../stores/appState.svelte";
     import { fsState } from "../stores/fileSystemState.svelte";

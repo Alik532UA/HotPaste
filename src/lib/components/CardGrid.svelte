@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, Search as SearchIcon } from "lucide-svelte";
+  import { FolderOpen, Search as SearchIcon } from "@lucide/svelte";
   import { getState, moveCard, moveCardToFolder, saveCurrentTabConfig } from "../stores/appState.svelte";
   import SnippetCard from "./SnippetCard.svelte";
   import AddSnippetCard from "./AddSnippetCard.svelte";

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getState, resolveHotkeyConflict, closeHotkeyConflict } from "../stores/appState.svelte";
-  import { X, AlertTriangle } from "lucide-svelte";
+  import { X, AlertTriangle } from "@lucide/svelte";
   import { fade, scale } from "svelte/transition";
   import { t } from "../i18n";
 

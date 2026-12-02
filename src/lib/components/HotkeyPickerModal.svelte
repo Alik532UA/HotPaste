@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getState, updateCardHotkey, closeHotkeyPicker, resetCardHotkeyToDefault } from "../stores/appState.svelte";
-  import { X, Keyboard } from "lucide-svelte";
+  import { X, Keyboard } from "@lucide/svelte";
   import { fade, scale } from "svelte/transition";
   import { CARD_CODES, getHotkeyLabel } from "../utils/keyboardLayout";
   import { t } from "../i18n";

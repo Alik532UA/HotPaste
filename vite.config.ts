@@ -193,7 +193,7 @@ export default defineConfig(() => ({
       output: {
         manualChunks: (id) => {
           if (id.includes('node_modules')) {
-            if (id.includes('lucide-svelte')) return 'vendor-icons';
+            if (id.includes('@lucide/svelte')) return 'vendor-icons';
             if (id.includes('zod')) return 'vendor-validation';
             return 'vendor';
           }

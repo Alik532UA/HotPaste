@@ -14,9 +14,9 @@
     toggleCardSelection,
   } from "../stores/appState.svelte";
   import { logService } from "../services/logService.svelte";
-  import { Edit3, Menu, Copy, FileX, Keyboard, Link, Trash2, Check, Maximize2, Minimize2, GripVertical } from "lucide-svelte";
-  import * as icons from "lucide-svelte";
-  import type { ComponentType } from "svelte";
+  import { Edit3, Menu, Copy, FileX, Keyboard, Link, Trash2, Check, Maximize2, Minimize2, GripVertical } from "@lucide/svelte";
+  import * as icons from "@lucide/svelte";
+  import type { Component } from "svelte";
   import { renderMarkdown } from "../utils/markdown";
   import { sanitize } from "../utils/sanitizer";
   import { t } from "../i18n";
@@ -148,7 +148,7 @@
   /** Dynamic Lucide icon resolution */
   const LucideIcon = $derived(
     card.icon && card.icon.length > 2
-      ? (icons[card.icon as keyof typeof icons] as ComponentType | undefined)
+      ? ((icons as unknown as Record<string, Component<any> | undefined>)[card.icon])
       : null,
   );
 
