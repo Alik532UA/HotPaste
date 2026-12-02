@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import { FloatingShapesEngine } from "./engine/FloatingShapesEngine";
 
-    let { theme = "dark" } = $props<{ theme?: string }>();
+    let { theme = "dark" }: { theme?: string } = $props();
 
     let canvas: HTMLCanvasElement;
     let engine: FloatingShapesEngine;
