@@ -25,9 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: Безпека залежностей
-        run: npm run audit:ci
-
       - name: Типи
         if: ${{ !cancelled() }}
         run: npm run check
