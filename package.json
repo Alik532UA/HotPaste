@@ -1,8 +1,11 @@
 {
   "name": "hotpaste",
   "private": true,
-  "version": "0.1.104",
+  "version": "0.1.105",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "clean": "powershell -NoProfile -Command \"if (Test-Path dist) { Remove-Item -Recurse -Force dist }; if (Test-Path src-tauri/target) { Remove-Item -Recurse -Force src-tauri/target }\"",
