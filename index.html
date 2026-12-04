@@ -7,6 +7,7 @@
     <meta name="description" content="HotPaste — блискавичний менеджер сніпетів з клавіатурною навігацією. Копіюй промти за 2 натискання клавіш." />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f0f14" />
+    <meta name="storage-prefix" content="__STORAGE_PREFIX__" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Arsenal:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,7 +17,16 @@
     <script>
       (function() {
         try {
-          const saved = localStorage.getItem('hotpaste_hp_theme');      
+          const meta = document.querySelector('meta[name="storage-prefix"]');
+          const configuredPrefix = meta && meta.getAttribute('content');
+          const hostname = window.location && window.location.hostname;
+          const isLocal =
+            hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+          const PREFIX =
+            configuredPrefix && configuredPrefix !== '__STORAGE_PREFIX__'
+              ? configuredPrefix
+              : isLocal ? 'hotpaste-dev_' : 'hotpaste_';
+          const saved = localStorage.getItem(PREFIX + 'hp_theme');
           const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           let theme = saved ? JSON.parse(saved) : (prefersDark ? 'dark-gray' : 'light-gray');
           document.documentElement.setAttribute('data-theme', theme);

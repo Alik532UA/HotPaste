@@ -3,6 +3,7 @@ import { storage } from "./storage";
 import { sessionStore } from "./sessionStore";
 
 const PREFIX = "hotpaste_";
+const isString = (value: unknown): value is string => typeof value === "string";
 
 describe("StorageService (STORAGE-NAMESPACE-v10)", () => {
   let mockStorage: Record<string, string>;
@@ -73,6 +74,19 @@ describe("StorageService (STORAGE-NAMESPACE-v10)", () => {
     expect(storage.get("test_key2")).toBeNull();
   });
 
+  it("should isolate development storage from production", async () => {
+    vi.stubEnv("VITE_ENV", "dev");
+    vi.resetModules();
+    const [{ storage: devStorage }, { sessionStore: devSessionStore }] =
+      await Promise.all([import("./storage"), import("./sessionStore")]);
+
+    devStorage.set("theme", "dark");
+    devSessionStore.set("session_key", "session_val");
+
+    expect(mockStorage["hotpaste-dev_theme"]).toBe("dark");
+    expect(mockSession["hotpaste-dev_session_key"]).toBe("session_val");
+  });
+
   it("sessionStore should clear only keys with prefix and preserve neighbours", () => {
     window.sessionStorage.setItem("audioremote_active", "active_board");
     sessionStore.set("session_key", "session_val");
@@ -90,7 +104,9 @@ describe("StorageService (STORAGE-NAMESPACE-v10)", () => {
       typeof v === "object" &&
       v !== null &&
       "a" in v &&
-      typeof (v as any).a === "number";
+      typeof v.a === "number" &&
+      "b" in v &&
+      typeof v.b === "string";
 
     const obj = { a: 1, b: "two" };
     storage.setJSON("test_json", obj);
@@ -105,7 +121,7 @@ describe("StorageService (STORAGE-NAMESPACE-v10)", () => {
 
   it("should return null for invalid JSON", () => {
     storage.set("bad_json", "{ bad format");
-    const parsed = storage.getJSON("bad_json");
+    const parsed = storage.getJSON("bad_json", isString);
     expect(parsed).toBeNull();
   });
 

@@ -6,7 +6,8 @@ export default defineConfig((configEnv) =>
 		typeof viteConfig === 'function' ? viteConfig(configEnv) : viteConfig,
 		defineConfig({
 			test: {
-				include: ['src/**/*.test.ts']
+				include: ['src/**/*.test.ts'],
+				setupFiles: ['src/storage-prefix.setup.ts']
 			}
 		})
 	)

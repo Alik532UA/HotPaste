@@ -27,6 +27,9 @@ const STORAGE_KEY = "beta_marks";
 
 const VOTES: readonly string[] = ["ok", "fail", "unclear", "skip", "weird"];
 
+const isMarksRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const isMark = (value: unknown): value is Mark => {
   if (typeof value !== "object" || value === null) return false;
   const mark = value as Record<string, unknown>;
@@ -64,18 +67,12 @@ export function trusted(
 /**
  * Читання й запис ідуть ЧЕРЕЗ TRY/CATCH, хоч фасад сховища в проєкті є.
  *
- * `services/storage` не ловить нічого: він просто кличе `localStorage`. У
- * звичайному вікні це не видно, а у вбудованому перегляді зі заблокованим
- * стороннім сховищем звернення КИДАЄ — і сторінка чеклиста падає цілком, тобто
- * інструмент перевірки ламається там, де перевіряють саме крайні випадки.
- * Тут це коштує шість рядків; правити фасад — окрема робота з іншим радіусом.
+ * Фасад повертає відсутнє значення, якщо сховище недоступне або JSON зіпсований.
+ * Перевірка структури запису залишається в `trusted()`, бо вона також
+ * відкидає застарілі ID та некоректні окремі позначки.
  */
 function readRaw(): unknown {
-  try {
-    return storage.getJSON<unknown>(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return storage.getJSON(STORAGE_KEY, isMarksRecord);
 }
 
 function writeRaw(marks: Marks): void {

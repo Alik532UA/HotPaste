@@ -3,6 +3,7 @@ import { storage } from "./storage";
 import { logService } from "./logService.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
 import { checkDesktopUpdate } from "./desktopUpdate";
+import { STORAGE_PREFIX } from "./storagePrefix";
 
 const VERSION_URL = "./app-version.json";
 const LOCAL_V_KEY = "hp_version_current";
@@ -120,11 +121,9 @@ async function checkVersionFile() {
  *
  * ## Чому фільтр кешів двома ознаками
  *
- * `k.includes('hotpaste')` не збігався з жодним справжнім іменем: кеші тут
- * називає воркер, і зве він їх `workbox-precache-v2-https://…/HotPaste/` —
- * з великими літерами, а порівняння чутливе до регістру. Тобто «глибоке
- * очищення» не чистило нічого. Ознака нашого кеша — власний `scope` усередині
- * імені; префікс лишається для кешів, які застосунок назве сам.
+ * Workbox називає кеші за власним шаблоном, тож тепер одержує префікс
+ * `STORAGE_PREFIX`. `scope` лишається другою ознакою лише для очищення кешів,
+ * створених до встановлення цього префікса.
  */
 export async function applyUpdateAndDeepClean() {
   try {
@@ -140,7 +139,7 @@ export async function applyUpdateAndDeepClean() {
       const scope = new URL("./", window.location.href).href;
       const keys = await caches.keys();
       const ourKeys = keys.filter(
-        (k) => k.startsWith("hotpaste-") || k.includes(scope),
+        (k) => k.startsWith(STORAGE_PREFIX) || k.includes(scope),
       );
       await Promise.all(ourKeys.map((k) => caches.delete(k)));
     }

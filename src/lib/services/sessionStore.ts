@@ -1,4 +1,6 @@
-const PREFIX = "hotpaste_";
+import { STORAGE_PREFIX } from "./storagePrefix";
+
+const PREFIX = STORAGE_PREFIX;
 
 const toKey = (key: string): string =>
   key.startsWith(PREFIX) ? key : PREFIX + key;
@@ -56,16 +58,16 @@ export const sessionStore = {
       return 0;
     }
   },
-  getJSON<T>(key: string, isValid?: (val: unknown) => val is T): T | null {
+  getJSON<T>(key: string, isValid: (val: unknown) => val is T): T | null {
     const raw = this.get(key);
     if (raw === null) return null;
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(raw);
-      if (isValid && !isValid(parsed)) return null;
-      return parsed as T;
+      parsed = JSON.parse(raw);
     } catch {
       return null;
     }
+    return isValid(parsed) ? parsed : null;
   },
   setJSON(key: string, value: unknown): boolean {
     try {

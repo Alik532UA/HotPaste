@@ -19,7 +19,7 @@
 
 ## 4. Сховище (STORAGE-NAMESPACE-v10 § 1)
 
-- **PROJECT_PREFIX**: `hotpaste_`.
+- **PROJECT_PREFIX**: `hotpaste_` у production, `hotpaste-dev_` у development; спільний із Web Storage, Cache API та IndexedDB.
 
 ## Реєстр префіксів на спільному origin
 

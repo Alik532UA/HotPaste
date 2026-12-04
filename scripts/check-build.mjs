@@ -25,6 +25,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { loadEnv } from 'vite';
 
 const DIST = 'dist';
 let failures = 0;
@@ -45,12 +46,33 @@ if (!existsSync(DIST)) {
 
 const read = (file) => readFileSync(join(DIST, file), 'utf8');
 
+const appEnvironment =
+	process.env.VITE_ENV ?? loadEnv('production', process.cwd(), '').VITE_ENV ?? 'prod';
+const storagePrefix =
+	appEnvironment === 'prod'
+		? 'hotpaste_'
+		: `hotpaste-${appEnvironment}_`;
+
+const storagePrefixMeta = /<meta name="storage-prefix" content="([^"]+)"/.exec(
+	read('index.html')
+);
+check(
+	'оболонка має префікс поточного середовища',
+	storagePrefixMeta?.[1] === storagePrefix,
+	`у зібраному index.html має бути префікс ${storagePrefix}, отримано ${storagePrefixMeta?.[1]}`
+);
+
 // ─── Service worker ──────────────────────────────────────────────────────────
 
 check('воркер зібраний', existsSync(join(DIST, 'sw.js')), 'файл sw.js у dist/ відсутній');
 check('чеклист поза sitemap (десктоп профіль BETA-CHECKLIST § 5.5)', !existsSync(join(DIST, 'sitemap.xml')), 'sitemap.xml не мусить генеруватися');
 
 const sw = read('sw.js');
+check(
+	'Workbox кеші мають префікс поточного середовища',
+	sw.includes(`setCacheNameDetails({prefix:"${storagePrefix}"})`),
+	`у зібраному sw.js Workbox має використовувати cacheId ${storagePrefix}`
+);
 
 /*
  * `skipWaiting()` У ВІДПОВІДЬ НА ПОВІДОМЛЕННЯ — це не те саме, що безумовний.

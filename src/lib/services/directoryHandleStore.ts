@@ -1,4 +1,5 @@
 import { logService } from "./logService.svelte";
+import { DATABASE_NAME } from "./storagePrefix";
 
 /**
  * ТЕКА, ОБРАНА ОДНОГО РАЗУ, ПЕРЕЖИВАЄ ПЕРЕЗАВАНТАЖЕННЯ.
@@ -30,7 +31,7 @@ import { logService } from "./logService.svelte";
  * різні екрани.
  */
 
-const DB_NAME = "hotpaste";
+const DB_NAME = DATABASE_NAME;
 const DB_VERSION = 1;
 const STORE = "handles";
 const KEY = "root-directory";

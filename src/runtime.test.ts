@@ -143,6 +143,13 @@ describe("оболонка документа", () => {
     ).not.toMatch(/window\.__TAURI__\b/);
     expect(shell).toMatch(/window\.__TAURI_INTERNALS__/);
   });
+
+  it("тема першого кадру використовує префікс із метаданих середовища", () => {
+    expect(shell).toContain(
+      '<meta name="storage-prefix" content="__STORAGE_PREFIX__" />',
+    );
+    expect(shell).toContain("localStorage.getItem(PREFIX + 'hp_theme')");
+  });
 });
 
 describe("можливості вікна", () => {
