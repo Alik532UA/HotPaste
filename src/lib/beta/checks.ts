@@ -35,6 +35,11 @@ export interface Localized {
   en: string;
 }
 
+export interface LocalizedSteps {
+  uk: readonly string[];
+  en: readonly string[];
+}
+
 export interface BetaCheck {
   /**
    * Стабільний НАЗАВЖДИ: це ключ прогресу в сховищі (§ 2.2). Перейменувати
@@ -46,6 +51,7 @@ export interface BetaCheck {
   /** Розділ усередині вкладки. Непорожній двома мовами. */
   category: Localized;
   text: Localized;
+  steps?: LocalizedSteps;
   coverage: Coverage;
   /** Обов’язковий для `covered`, заборонений для решти. Файл мусить існувати. */
   test?: string;
@@ -120,6 +126,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Натисніть «Обрати теку» й виберіть будь-яку теку з текстовими файлами. Вікно вибору мусить відкритися, а після вибору вітальний екран — зникнути й поступитися вкладкам із картками.",
           en: "Press «Choose a folder» and pick any folder with text files. A picker must open, and after the choice the welcome screen must give way to tabs with cards.",
         },
+        steps: {
+          uk: [
+            "На вітальному екрані натисніть кнопку «Підключити робочу папку».",
+            "Виберіть теку з .txt або .md файлами — вітальний екран має змінитися на смужку вкладок і сітку карток.",
+          ],
+          en: [
+            "On the welcome screen click “Connect working folder”.",
+            "Choose a folder containing .txt or .md files — verify the welcome view switches to tabs and cards.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-connect-directory",
       },
@@ -129,6 +145,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Підключіть теку, у якій немає жодного текстового файла. Застосунок НЕ мусить показати помилку чи порожнє вікно без пояснення — має бути видно вкладку й підказку, що додати.",
           en: "Connect a folder with no text files at all. The app must NOT show an error or a blank window without explanation — a tab and a hint about what to add must be visible.",
+        },
+        steps: {
+          uk: [
+            "Через «Підключити робочу папку» або «Змінити папку» у шапці виберіть порожню директорію без .txt чи .md файлів.",
+            "Переконайтеся, що замість помилки чи білого екрана показується підказка «Ця вкладка порожня» — «Додайте .txt або .md файли в цю папку».",
+          ],
+          en: [
+            "Use “Connect working folder” or “Choose another folder” in the header to pick an empty folder with no .txt or .md files.",
+            "Verify that instead of an error or blank screen it shows “This tab is empty” — “Add .txt or .md files to this folder”.",
+          ],
         },
         coverage: "manual",
         negative: true,
@@ -209,6 +235,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Натисніть «плюс» у кінці смужки вкладок і назвіть нову теку. Вкладка мусить з’явитися одразу, а тека — на диску поруч із рештою.",
           en: "Press the plus at the end of the tab strip and name a new folder. The tab must appear at once, and the folder on disk next to the rest.",
         },
+        steps: {
+          uk: [
+            "Натисніть кнопку додавання вкладки («+») в кінці рядка вкладок і введіть назву нової теки.",
+            "Підтвердіть створення та перевірте, що вкладка з’явилася в інтерфейсі, а відповідна підпапка — у підключеній теці на диску.",
+          ],
+          en: [
+            "Click the “+” button at the end of the tab bar and enter a new folder name.",
+            "Confirm and check that the new tab appears immediately alongside a matching subfolder on disk.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-add-tab",
       },
@@ -218,6 +254,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Створіть файл у підключеній теці провідником, тоді натисніть кнопку оновлення у шапці. Нова картка мусить з’явитися без перезапуску застосунку.",
           en: "Create a file in the connected folder from the file manager, then press the refresh button in the header. The new card must appear without restarting the app.",
+        },
+        steps: {
+          uk: [
+            "Створіть новий .txt файл всередині активної підпапки через провідник ОС.",
+            "Поверніться в HotPaste і натисніть кнопку «Оновити» в шапці — нова картка має з’явитися одразу.",
+          ],
+          en: [
+            "Create a new .txt file inside the active subfolder using your OS file manager.",
+            "Return to HotPaste and click the “Refresh” button in the header — confirm the new card appears immediately.",
+          ],
         },
         coverage: "manual",
         testid: "btn-refresh-tabs",
@@ -235,6 +281,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Натисніть цифру потрібної вкладки, тоді літеру, підписану на картці. Текст мусить опинитися в буфері обміну, а внизу з’явитися повідомлення про копіювання — разом це рівно два натискання.",
           en: "Press the digit of the tab you need, then the letter printed on the card. The text must land in the clipboard and a message about copying must appear at the bottom — two keystrokes in total.",
+        },
+        steps: {
+          uk: [
+            "Натисніть цифрову клавішу вкладки (1–9), щоб перейти до потрібної групи.",
+            "Натисніть літеру гарячої клавіші, вказану на картці, і переконайтеся, що з’явилося сповіщення «Скопійовано!» і текст потрапив у буфер обміну.",
+          ],
+          en: [
+            "Press the tab’s number key (1–9) to switch groups.",
+            "Press the hotkey letter printed on a card and verify the “Copied!” toast appears and the text is in your clipboard.",
+          ],
         },
         coverage: "manual",
         testid: "toast-notification",
@@ -256,6 +312,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Натисніть олівець на картці, змініть текст і натисніть «Зберегти». Картка мусить показати новий текст, а файл на диску — теж змінитися.",
           en: "Press the pencil on a card, change the text and press «Save». The card must show the new text, and the file on disk must change too.",
         },
+        steps: {
+          uk: [
+            "Наведіть курсор на картку й натисніть кнопку «Редагувати» (олівець).",
+            "Змініть вміст і натисніть «Зберегти» (або Ctrl+Enter), потім відкрийте відповідний файл на диску — зміни мають збігтися.",
+          ],
+          en: [
+            "Hover a card and click the “Edit” (pencil) button.",
+            "Change the text and click “Save” (or Ctrl+Enter), then open the underlying file on disk to confirm it updated.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-edit-save",
       },
@@ -265,6 +331,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Почніть редагувати картку, змініть текст і натисніть «Скасувати». Файл на диску змінитися НЕ мусить, а картка — показати старий текст.",
           en: "Start editing a card, change the text and press «Cancel». The file on disk must NOT change, and the card must show the old text.",
+        },
+        steps: {
+          uk: [
+            "Натисніть «Редагувати» на картці та введіть новий фрагмент тексту.",
+            "Натисніть «Скасувати» (або Esc) — картка й файл на диску мають зберегти початковий текст.",
+          ],
+          en: [
+            "Click “Edit” on a card and type a temporary change.",
+            "Click “Cancel” (or press Esc) — verify both the card and disk file retain the original text.",
+          ],
         },
         coverage: "manual",
         testid: "btn-edit-cancel",
@@ -290,6 +366,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Натисніть перемикач вигляду в шапці. Картки мусять перешикуватися з сітки в список і назад, а вибраний вигляд — пережити перезапуск застосунку.",
           en: "Press the view switch in the header. Cards must rearrange from a grid into a list and back, and the chosen view must survive an app restart.",
         },
+        steps: {
+          uk: [
+            "У шапці натисніть перемикач вигляду («Сітка» / «Список») і переконайтеся, що картки перебудовуються.",
+            "Перезавантажте застосунок — вибраний режим вигляду має зберегтися.",
+          ],
+          en: [
+            "Click the view mode button in the header (“Grid” / “List”) and watch cards switch layouts.",
+            "Reload the app and confirm the chosen layout persists.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-view-list",
       },
@@ -299,6 +385,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Натисніть кнопку вибору у шапці й позначте дві картки. Унизу мусить з’явитися смужка з їхньою кількістю та діями «перенести» й «видалити».",
           en: "Press the selection button in the header and mark two cards. A bar must appear at the bottom with their count and the «move» and «delete» actions.",
+        },
+        steps: {
+          uk: [
+            "У шапці натисніть «Вибрати» та відмітьте дві картки в поточній вкладці.",
+            "Переконайтеся, що внизу з’явилася панель групових дій з лічильником «2 вибрано» та кнопками «Перемістити» і «Видалити».",
+          ],
+          en: [
+            "Click “Select” in the header and select two cards in the current tab.",
+            "Verify the batch bar appears at the bottom showing “2 selected” alongside “Move” and “Delete”.",
+          ],
         },
         coverage: "manual",
         testid: "btn-selection-toggle",
@@ -403,6 +499,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Відкрийте налаштування, натисніть поле гарячої клавіші виклику й задайте свою комбінацію. Після збереження вікно мусить з’являтися саме по ній із будь-якої програми.",
           en: "Open the settings, press the global hotkey field and set your own combination. After saving, the window must appear by exactly that combination from any program.",
         },
+        steps: {
+          uk: [
+            "Відкрийте «Налаштування» у шапці й знайдіть блок «Глобальна гаряча клавіша».",
+            "Оберіть «Своя клавіша», натисніть поле комбінації, задайте нове сполучення, закрийте вікно в іншу програму та перевірте виклик.",
+          ],
+          en: [
+            "Open “Settings” in the header and locate “Global Hotkey”.",
+            "Choose “Custom Key”, click the shortcut field, record a new combination, focus another app, and test bringing HotPaste up.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-custom-hotkey-display",
       },
@@ -412,6 +518,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Відкрийте будь-яке вікно налаштувань і натисніть літеру, якою підписана картка. Картка скопіюватися НЕ мусить: поки відкрите вікно, клавіші застосунку не діють.",
           en: "Open any settings window and press a letter that labels a card. The card must NOT be copied: while a window is open the app hotkeys are off.",
+        },
+        steps: {
+          uk: [
+            "Запам’ятайте літеру першої картки на активній вкладці й відкрийте «Налаштування» в шапці.",
+            "Коли модальне вікно відкрите, натисніть цю літеру й переконайтеся, що сповіщення про копіювання не з’являється.",
+          ],
+          en: [
+            "Note a card’s hotkey letter on the active tab and open “Settings” from the header.",
+            "While the settings modal is open, press that letter and confirm no copy notification triggers.",
+          ],
         },
         coverage: "manual",
         key: "KeyQ",
@@ -423,6 +539,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Призначте картці літеру, яку вже зайняла інша картка тієї самої вкладки. Мусить з’явитися вікно про конфлікт, а не мовчазна заміна.",
           en: "Assign a card a letter already taken by another card on the same tab. A conflict window must appear rather than a silent replacement.",
+        },
+        steps: {
+          uk: [
+            "Відкрийте меню картки («Налаштувати») та натисніть «Змінити гарячу клавішу».",
+            "У вікні «Виберіть клавішу» натисніть літеру, вже зайняту іншою карткою на цій вкладці — має відкритися вікно «Конфлікт клавіші».",
+          ],
+          en: [
+            "Open a card’s “Settings” dialog and click “Change hotkey”.",
+            "In “Select Key” press a letter already assigned to another card on that tab — verify the “Hotkey Conflict” modal opens.",
+          ],
         },
         coverage: "manual",
         testid: "btn-card-hotkey-picker",
@@ -447,6 +573,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Натисніть перемикач теми в шапці чотири рази. Кольори мусять пройти чотири різні набори й повернутися до початкового, а вибраний — пережити перезапуск.",
           en: "Press the theme switch in the header four times. The colours must pass through four different sets and return to the first, and the chosen one must survive a restart.",
+        },
+        steps: {
+          uk: [
+            "У шапці натисніть послідовно всі 4 варіанти теми («Темно-сіра», «Світло-сіра», «Помаранчева», «Зелена») і поверніться на перший.",
+            "Виберіть одну з тем і перезапустіть HotPaste — оформлення має зберегтися.",
+          ],
+          en: [
+            "In the header click through all 4 theme swatches (“Dark Gray”, “Light Gray”, “Orange”, “Green”) and return to the starting theme.",
+            "Pick one theme and restart HotPaste — confirm the selected theme persists.",
+          ],
         },
         coverage: "manual",
         testid: "segmented-opt-theme-*",
@@ -477,6 +613,16 @@ export const BETA_TABS: readonly BetaTab[] = [
           uk: "Натисніть «плюс» біля числа масштабу кілька разів. Картки мусять збільшуватися, а число — зупинитися на 200% і далі не рости.",
           en: "Press the plus next to the scale number several times. The cards must grow, and the number must stop at 200% and grow no further.",
         },
+        steps: {
+          uk: [
+            "У «Налаштуваннях» або панелі масштабу натискайте «+» біля відсотків масштабу до досягнення 200%.",
+            "Спробуйте натиснути «+» ще раз — число має зафіксуватися на 200%, а картки не розтягуватися далі.",
+          ],
+          en: [
+            "Press the scale “+” button repeatedly until it reaches 200%.",
+            "Click “+” again and confirm it stops cleanly at 200% without growing further.",
+          ],
+        },
         coverage: "manual",
         testid: "btn-scale-increase",
         negative: true,
@@ -487,6 +633,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Натисніть на саме число масштабу. Воно мусить повернутися до 100% з одного натискання.",
           en: "Press the scale number itself. It must return to 100% in a single press.",
+        },
+        steps: {
+          uk: [
+            "Змініть масштаб на відмінний від 100% (наприклад 125% або 150%).",
+            "Натисніть прямо на число масштабу (відсоток) — воно має миттєво скинутися на 100%.",
+          ],
+          en: [
+            "Change the zoom level away from 100% (for example 125% or 150%).",
+            "Click the percentage value itself and confirm it resets straight back to 100%.",
+          ],
         },
         coverage: "manual",
         testid: "scale-value",
@@ -506,6 +662,16 @@ export const BETA_TABS: readonly BetaTab[] = [
         text: {
           uk: "Натисніть «Очистити кеш» у налаштуваннях. Мусить з’явитися підтвердження, а не миттєве стирання, і після підтвердження вибір теми й масштабу повернеться до типового.",
           en: "Press «Clear cache» in the settings. A confirmation must appear rather than an instant wipe, and after it the theme and scale return to their defaults.",
+        },
+        steps: {
+          uk: [
+            "Відкрийте «Налаштування» й у блоці «Очищення даних» натисніть «Очистити все».",
+            "Перевірте появу діалогу підтвердження, підтвердіть дію й переконайтеся, що тема та масштаб повернулися до типових, а текстові файли на диску лишилися.",
+          ],
+          en: [
+            "Open “Settings” and under “Data Cleanup” click “Clear all”.",
+            "Verify the confirmation prompt appears, confirm it, and check that theme and scale reset while disk snippet files remain untouched.",
+          ],
         },
         coverage: "manual",
         testid: "btn-clear-cache",

@@ -491,6 +491,52 @@ describe("чеклист бета-тестування", () => {
     );
   });
 
+  it("кроки виконання (steps) валідні двома мовами і з одним апострофом", () => {
+    const withSteps = ALL_CHECKS.filter((c) => c.steps !== undefined);
+    expect(withSteps.length).toBeGreaterThan(5);
+
+    const bad: string[] = [];
+    for (const check of withSteps) {
+      const s = check.steps!;
+      if (s.uk.length === 0 || s.uk.length !== s.en.length) {
+        bad.push(
+          `${check.id}: різна кількість кроків (uk=${s.uk.length}, en=${s.en.length})`,
+        );
+      }
+      for (const line of s.uk) {
+        if (
+          !line.trim() ||
+          /^\s*\d+[.)]/.test(line) ||
+          !/[а-яїєґі]/i.test(line)
+        ) {
+          bad.push(`${check.id}: некоректний uk-крок "${line}"`);
+        }
+        if (/['`ʼ]/.test(line)) {
+          bad.push(`${check.id}: не той апостроф у steps.uk "${line}"`);
+        }
+      }
+      for (const line of s.en) {
+        if (
+          !line.trim() ||
+          /^\s*\d+[.)]/.test(line) ||
+          /[а-яїєґі]/i.test(line)
+        ) {
+          bad.push(`${check.id}: некоректний en-крок "${line}"`);
+        }
+      }
+    }
+    expect(bad, bad.join("\n")).toEqual([]);
+  });
+
+  it("головний вхід читає параметр чеклиста з hidden-routes.json", () => {
+    const main = readFileSync("src/main.ts", "utf8");
+    const hidden = JSON.parse(
+      readFileSync("src/lib/i18n/hidden-routes.json", "utf8"),
+    );
+    expect(main).toContain("hidden-routes.json");
+    expect(hidden.betaChecklist).toBeTruthy();
+  });
+
   /**
    * § 4: сторінка не мусить бути в жодному переліку самого застосунку.
    *

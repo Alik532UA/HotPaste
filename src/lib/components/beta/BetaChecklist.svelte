@@ -219,6 +219,12 @@
 		{/each}
 	</p>
 
+	{#if tab.checks.length === 0}
+		<p class="beta__hint" data-testid="beta-empty-text">
+			{say('Тут поки нічого немає.', 'Nothing here yet.')}
+		</p>
+	{/if}
+
 	{#each LEVELS as level (level)}
 		{@const checks = byLevel(tab, level)}
 		{#if checks.length > 0}
@@ -245,6 +251,17 @@
 							<p class="beta__text" data-testid="beta-check-{tid}-text">
 								{uk ? check.text.uk : check.text.en}
 							</p>
+
+							{#if check.steps}
+								{@const steps = uk ? check.steps.uk : check.steps.en}
+								{#if steps.length > 0}
+									<ol class="beta__steps" data-testid="beta-check-{tid}-steps">
+										{#each steps as step (step)}
+											<li>{step}</li>
+										{/each}
+									</ol>
+								{/if}
+							{/if}
 
 							<!--
 								Назва тесту під покритим пунктом (§ 8.7): коли тут щось
@@ -398,7 +415,7 @@
 	.beta__action {
 		min-height: 44px;
 		padding: 0 0.9rem;
-		border: 1px solid var(--border-color, currentColor);
+		border: 2px solid var(--border-color, currentColor);
 		border-radius: 10px;
 		background: var(--bg-secondary, transparent);
 		color: inherit;
@@ -408,7 +425,8 @@
 	}
 
 	.beta__tab--on {
-		border-width: 3px;
+		outline: 2px solid currentColor;
+		outline-offset: -2px;
 		font-weight: 700;
 	}
 
@@ -438,24 +456,25 @@
 	}
 
 	.beta__item {
-		--vote-ok: #22c55e;
-		--vote-fail: #ef4444;
-		--vote-unclear: #eab308;
-		--vote-skip: #3b82f6;
+		color-scheme: light dark;
+		--vote-ok: light-dark(#047857, #22c55e);
+		--vote-fail: light-dark(#b91c1c, #ef4444);
+		--vote-unclear: light-dark(#b45309, #eab308);
+		--vote-skip: light-dark(#0369a1, #3b82f6);
 		padding: 0.7rem;
 		border: 2px solid var(--border-color, currentColor);
-		border-left-width: 4px;
+		border-left-width: 6px;
 		border-radius: 10px;
 		transition: border-color 0.15s ease;
 	}
 
 	/*
 	 * Позначений пункт видно З ВІДСТАНІ (§ 8.7): повернувшись, людина шукає, де
-	 * зупинилася, а не перечитує. І стан несе не лише колір — товщина рамки й
+	 * зупинилася, а не перечитує. І стан несе не лише колір — тінь/контур рамки й
 	 * `aria-pressed` кажуть те саме тому, хто кольорів не розрізняє (§ 3.2).
 	 */
 	.beta__item--marked {
-		border-left-width: 10px;
+		box-shadow: inset 4px 0 0 currentColor;
 	}
 
 	.beta__item--ok {
@@ -496,6 +515,17 @@
 		line-height: 1.55;
 	}
 
+	.beta__steps {
+		margin: 0.4rem 0 0;
+		padding-left: 1.25rem;
+		font-size: 0.88rem;
+		line-height: 1.45;
+		opacity: 0.9;
+	}
+	.beta__steps li + li {
+		margin-top: 0.15rem;
+	}
+
 	.beta__test,
 	.beta__stale {
 		margin: 0.35rem 0 0;
@@ -520,30 +550,32 @@
 	}
 
 	.beta__vote--ok {
-		--vote-color: #22c55e;
+		--vote-color: var(--vote-ok);
 	}
 
 	.beta__vote--fail {
-		--vote-color: #ef4444;
+		--vote-color: var(--vote-fail);
 	}
 
 	.beta__vote--unclear {
-		--vote-color: #eab308;
+		--vote-color: var(--vote-unclear);
 	}
 
 	.beta__vote--skip {
-		--vote-color: #3b82f6;
+		--vote-color: var(--vote-skip);
 	}
 
 	.beta__vote--on {
-		border-width: 4px;
+		outline: 2px solid var(--vote-color);
+		outline-offset: -2px;
 		border-color: var(--vote-color);
 		background: color-mix(in srgb, var(--vote-color) 18%, var(--bg-secondary, transparent));
 		font-weight: 700;
 	}
 
 	.beta__action--armed {
-		border-width: 3px;
+		outline: 2px solid currentColor;
+		outline-offset: -2px;
 		font-weight: 700;
 	}
 

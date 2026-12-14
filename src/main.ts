@@ -3,6 +3,7 @@ import "./app.css";
 import "./styles/fonts.css";
 import App from "./App.svelte";
 import BetaChecklist from "./lib/components/beta/BetaChecklist.svelte";
+import hiddenRoutes from "./lib/i18n/hidden-routes.json";
 
 /**
  * АДРЕСА СЛУЖБОВОЇ СТОРІНКИ (BETA-CHECKLIST § 4).
@@ -33,7 +34,7 @@ import BetaChecklist from "./lib/components/beta/BetaChecklist.svelte";
  * не публікує. Скрипт над `build/` (§ 5.5) з тієї ж причини незастосовний:
  * перевіряти в зібраному HTML нічого, бо HTML один на обидві сторінки.
  */
-const CHECKLIST_PARAM = "beta-test-checklists";
+const CHECKLIST_PARAM = hiddenRoutes.betaChecklist;
 
 const showsChecklist = new URLSearchParams(window.location.search).has(
   CHECKLIST_PARAM,
