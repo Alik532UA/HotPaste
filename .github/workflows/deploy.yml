@@ -50,14 +50,23 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: git diff --exit-code
 
+      - name: Встановлення Playwright Chromium
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E-перевірки
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:e2e
+
       - name: Upload Pages artifact
+        if: ${{ success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
