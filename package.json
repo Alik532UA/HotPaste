@@ -42,7 +42,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@lucide/svelte": "^1.89.0",
+    "@lucide/svelte": "^1.94.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
