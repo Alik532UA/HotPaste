@@ -686,7 +686,6 @@
     border-radius: 14px;
     background: var(--color-card-bg);
     backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     transition: all 0.2s ease;
     /* overflow: hidden; Removed to prevent hotkey clipping */
     break-inside: avoid;

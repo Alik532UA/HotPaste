@@ -49,7 +49,6 @@
     gap: 12px;
     min-height: 120px;
     backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
 
   .error-header {

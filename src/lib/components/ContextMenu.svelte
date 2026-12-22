@@ -267,7 +267,6 @@
     box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 5%, transparent) inset;
     padding: 6px;
     backdrop-filter: blur(32px);
-    -webkit-backdrop-filter: blur(32px);
     animation: menuAppear 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     outline: none;
   }

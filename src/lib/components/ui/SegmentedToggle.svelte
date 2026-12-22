@@ -279,7 +279,6 @@
         min-width: 160px;
         background: var(--glass-bg);
         backdrop-filter: var(--backdrop-filter);
-        -webkit-backdrop-filter: var(--backdrop-filter);
         border: 1px solid var(--glass-border);
         border-radius: 12px;
         padding: 6px;

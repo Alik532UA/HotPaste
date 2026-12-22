@@ -34,7 +34,6 @@
         z-index: 3000;
         animation: toastPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         backdrop-filter: blur(32px);
-        -webkit-backdrop-filter: blur(32px);
     }
 
     .toast-icon {
