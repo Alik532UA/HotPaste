@@ -78,13 +78,8 @@ pub(crate) async fn launch_program_by_path(path: String) -> Result<(), String> {
 
         // 1. AUMID застосунку зі Store. Перевіряється ПЕРШИМ: інакше Windows
         // тлумачить префікс `www.` у такому рядку як адресу.
-        if trimmed.contains('!') {
-            let app_path = if trimmed.starts_with("shell:") {
-                trimmed.to_string()
-            } else {
-                format!("shell:AppsFolder\\{}", trimmed)
-            };
-            return launch_via_shell_execute(&app_path, None);
+        if let Some(id) = store_app_id(trimmed) {
+            return launch_via_shell_execute(&format!("shell:AppsFolder\\{}", id), None);
         }
 
         // 2. Наявний файл або тека — найчастіший випадок, і найдешевший для
@@ -144,6 +139,34 @@ pub(crate) async fn launch_program_by_path(path: String) -> Result<(), String> {
         let _ = path;
         Ok(())
     }
+}
+
+/// AUMID застосунку зі Store: `Назва_хешвидавця!Застосунок`, із префіксом
+/// `shell:AppsFolder\` або без.
+///
+/// Самого `!` замало: він буває і в шляху (`C:\Ігри!\game.exe`), і в посиланні.
+/// Хеш видавця — завжди 13 літер і цифр.
+#[cfg(target_os = "windows")]
+pub(crate) fn store_app_id(value: &str) -> Option<&str> {
+    const PREFIX: &str = r"shell:AppsFolder\";
+    let id = match value.get(..PREFIX.len()) {
+        Some(start) if start.eq_ignore_ascii_case(PREFIX) => &value[PREFIX.len()..],
+        _ => value,
+    };
+    let (family, app) = id.split_once('!')?;
+    let (name, publisher) = family.rsplit_once('_')?;
+
+    let word = |text: &str, extra: &[char]| {
+        !text.is_empty()
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || extra.contains(&c))
+    };
+    let valid = word(name, &['.', '-'])
+        && publisher.len() == 13
+        && word(publisher, &[])
+        && word(app, &['.', '-', '_']);
+    valid.then_some(id)
 }
 
 /// Схема посилання (`ms-settings:display` → `ms-settings`), якщо рядок на неї
@@ -295,7 +318,31 @@ pub(crate) fn launch_via_shell_execute(file: &str, params: Option<&str>) -> Resu
 /// просто пропускає те, що мала відкинути.
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
-    use super::{split_quoted_command, uri_scheme, ALLOWED_URI_SCHEMES};
+    use super::{split_quoted_command, store_app_id, uri_scheme, ALLOWED_URI_SCHEMES};
+
+    #[test]
+    fn застосунок_зі_store_впізнається_за_повним_записом() {
+        let calc = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
+        assert_eq!(store_app_id(calc), Some(calc));
+        assert_eq!(
+            store_app_id(&format!(r"shell:AppsFolder\{calc}")),
+            Some(calc)
+        );
+    }
+
+    #[test]
+    fn знак_оклику_в_шляху_не_робить_програму_застосунком_зі_store() {
+        for path in [
+            r"C:\Ігри!\game.exe",
+            r#""C:\My_Games!\game.exe" --flag"#,
+            r"C:\My_8wekyb3d8bbwe!App\game.exe",
+            "https://example.com/#!/page",
+            r"shell:Startup\x!y",
+            "Увага!",
+        ] {
+            assert_eq!(store_app_id(path), None, "{path}");
+        }
+    }
 
     #[test]
     fn літера_диска_не_є_схемою() {
