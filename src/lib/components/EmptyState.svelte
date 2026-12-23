@@ -185,6 +185,7 @@
         align-items: center;
         text-align: center;
         max-width: 500px;
+        min-width: 0;
         gap: var(--space-4);
     }
 
@@ -245,6 +246,9 @@
     .flow-demo {
         display: flex;
         align-items: center;
+        /* Три кроки в ряд ширші за телефон: 412 px проти 360. */
+        flex-wrap: wrap;
+        justify-content: center;
         gap: var(--space-3);
         padding: var(--space-4);
         border-radius: 16px;
