@@ -12,8 +12,10 @@
     stopEditingCard,
     openHotkeyPicker,
     toggleCardSelection,
+    showToast,
   } from "../stores/appState.svelte";
   import { logService } from "../services/logService.svelte";
+  import { NotUtf8Error } from "../services/textEncoding";
   import { Edit3, Menu, Copy, FileX, Keyboard, Link, Trash2, Check, Maximize2, Minimize2, GripVertical } from "@lucide/svelte";
   import * as icons from "@lucide/svelte";
   import type { Component } from "svelte";
@@ -240,6 +242,12 @@
   }
 
   function startEditing() {
+    if (card.notUtf8) {
+      // Сказати до правки, а не коли текст уже набрано.
+      showToast(new NotUtf8Error(card.fileName).message);
+      if (appState.editingCardPath === card.filePath) stopEditingCard();
+      return;
+    }
     logService.log(
       "ui",
       `Starting edit (local): ${card.name} (${card.filePath})`,

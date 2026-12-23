@@ -3,7 +3,13 @@
  * Uses @tauri-apps/plugin-fs and @tauri-apps/api/path.
  */
 
-import type { FileStamp, IFileSystemService, RestoreState } from "./fileSystem";
+import { decodeForCard, decodeStrict } from "./textEncoding";
+import type {
+  CardFile,
+  FileStamp,
+  IFileSystemService,
+  RestoreState,
+} from "./fileSystem";
 import type { Tab, Card, HotPasteConfig } from "../types";
 import { CONFIG_FILENAME } from "../types";
 import {
@@ -364,12 +370,10 @@ export class TauriFileSystemService implements IFileSystemService {
   }
 
   /** `null` — не прочитався: зайнятий, без дозволу, лише в хмарі. */
-  private async readCardFile(
-    pathStr: string,
-  ): Promise<Pick<Card, "content" | "size" | "lastModified"> | null> {
+  private async readCardFile(pathStr: string): Promise<CardFile | null> {
     try {
-      const content = await this.readFileInternal(pathStr);
-      return { content, ...(await this.stat(pathStr)) };
+      const text = decodeForCard(await this.readBytes(pathStr));
+      return { ...text, ...(await this.stat(pathStr)) };
     } catch (err) {
       logService.error("TauriFS", `Unreadable file: ${pathStr}`, err);
       return null;
@@ -377,7 +381,7 @@ export class TauriFileSystemService implements IFileSystemService {
   }
 
   async readFile(path: string): Promise<string> {
-    return this.readFileInternal(path);
+    return decodeStrict(await this.readBytes(path), splitPath(path).name);
   }
 
   async readFileAsBlob(pathStr: string): Promise<Blob> {
@@ -515,12 +519,9 @@ export class TauriFileSystemService implements IFileSystemService {
     );
   }
 
-  private async readFileInternal(pathStr: string): Promise<string> {
+  private async readBytes(pathStr: string) {
     const { fs } = await this.getApi();
-    const fullPath = await this.resolvePath(pathStr);
-    const bytes = await fs.readFile(fullPath);
-    const decoder = new TextDecoder();
-    return decoder.decode(bytes);
+    return fs.readFile(await this.resolvePath(pathStr));
   }
 
   private getExtension(f: string): string {

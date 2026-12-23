@@ -2,6 +2,7 @@ import { AppError } from "../errors";
 import { HotPasteConfigSchema } from "../schemas/config";
 import { CONFIG_FILENAME, type HotPasteConfig } from "../types";
 import { logService } from "./logService.svelte";
+import { NotUtf8Error } from "./textEncoding";
 
 /**
  * Спільне для обох файлових служб: читання налаштувань і вільні імена.
@@ -68,6 +69,10 @@ export async function readConfigFile(
   try {
     text = await disk.readFile(file);
   } catch (error) {
+    if (error instanceof NotUtf8Error)
+      throw new ConfigUnreadableError(error.code, error.message, {
+        cause: error,
+      });
     throw new ConfigUnreadableError(
       "config-busy",
       `Файл налаштувань ${CONFIG_FILENAME} зайнятий іншою програмою. Зміни не збережено`,

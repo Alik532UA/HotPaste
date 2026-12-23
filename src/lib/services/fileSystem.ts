@@ -19,6 +19,7 @@ import {
   sortTabs,
   type FolderContents,
 } from "./tabContents";
+import { decodeForCard, decodeStrict } from "./textEncoding";
 import { TauriFileSystemService } from "./tauriFileSystem";
 import { logService } from "./logService.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
@@ -79,6 +80,9 @@ export interface FileStamp {
   size: number;
   lastModified: number;
 }
+
+/** Прочитаний файл картки. */
+export type CardFile = Pick<Card, "content" | "notUtf8"> & FileStamp;
 
 export type RestoreState = "granted" | "needs-gesture" | "none";
 
@@ -244,13 +248,11 @@ class LocalFileSystemService implements IFileSystemService {
             rootUnreadable.push(name);
             continue;
           }
-          const { file, content } = read;
           const cardConfig = rootConfig.cards?.[name] || {};
           rootFiles.push({
             id: `__root__/${name}`,
             name: cardConfig.displayName || this.cleanName(name),
             displayName: cardConfig.displayName || null,
-            content,
             hotkey: cardConfig.hotkey || "",
             isCustomHotkey: cardConfig.hotkey !== undefined,
             filePath: `__root__/${name}`,
@@ -261,8 +263,7 @@ class LocalFileSystemService implements IFileSystemService {
             color: cardConfig.color || null,
             borderColor: cardConfig.borderColor || null,
             strikethrough: cardConfig.strikethrough || [],
-            size: file.size,
-            lastModified: file.lastModified,
+            ...read,
           });
         }
       }
@@ -290,8 +291,7 @@ class LocalFileSystemService implements IFileSystemService {
   }
 
   async readFile(path: string): Promise<string> {
-    const handle = await this.getFileHandle(path);
-    return this.readFileInternal(handle);
+    return decodeStrict(await this.readBytes(path), splitPath(path).name);
   }
 
   async readFileAsBlob(path: string): Promise<Blob> {
@@ -306,7 +306,7 @@ class LocalFileSystemService implements IFileSystemService {
     return { size, lastModified };
   }
 
-  async writeFile(path: string, content: string): Promise<void> {
+  async writeFile(path: string, content: string | Uint8Array): Promise<void> {
     const handle = await this.getFileHandle(path, true);
     const writable = await (handle as any).createWritable();
     await writable.write(content);
@@ -342,7 +342,7 @@ class LocalFileSystemService implements IFileSystemService {
     const { dir, name } = splitPath(path);
     try {
       await assertNameFree(this, dir, name, newName);
-      const content = await this.readFile(path);
+      const content = await this.readBytes(path);
       const target = inDirectory(dir, newName);
 
       if (name.toLowerCase() === newName.toLowerCase()) {
@@ -375,7 +375,7 @@ class LocalFileSystemService implements IFileSystemService {
     targetDir = splitPath(path).dir,
   ): Promise<string> {
     try {
-      const content = await this.readFile(path);
+      const content = await this.readBytes(path);
       const name = await freeName(this, targetDir, newName);
       await this.writeFile(inDirectory(targetDir, name), content);
       return name;
@@ -460,14 +460,12 @@ class LocalFileSystemService implements IFileSystemService {
             found.unreadable.push(relativeFilePath);
             continue;
           }
-          const { file, content } = read;
           const cardConfig = config.cards?.[relativeFilePath] || {};
 
           cards.push({
             id: `${tabDir}/${relativeFilePath}`,
             name: cardConfig.displayName || this.cleanName(entry.name),
             displayName: cardConfig.displayName || null,
-            content,
             hotkey: cardConfig.hotkey || "",
             isCustomHotkey: cardConfig.hotkey !== undefined,
             filePath: `${tabDir}/${relativeFilePath}`,
@@ -478,8 +476,7 @@ class LocalFileSystemService implements IFileSystemService {
             color: cardConfig.color || null,
             borderColor: cardConfig.borderColor || null,
             strikethrough: cardConfig.strikethrough || [],
-            size: file.size,
-            lastModified: file.lastModified,
+            ...read,
           });
         } else if (entry.name !== CONFIG_FILENAME) {
           found.foreign = true;
@@ -508,10 +505,15 @@ class LocalFileSystemService implements IFileSystemService {
   private async readCardFile(
     handle: FileSystemFileHandle,
     path: string,
-  ): Promise<{ file: File; content: string } | null> {
+  ): Promise<CardFile | null> {
     try {
       const file = await handle.getFile();
-      return { file, content: await file.text() };
+      const { size, lastModified } = file;
+      return {
+        ...decodeForCard(await file.arrayBuffer()),
+        size,
+        lastModified,
+      };
     } catch (err) {
       logService.error("FileSystem", `Unreadable file: ${path}`, err);
       return null;
@@ -547,11 +549,10 @@ class LocalFileSystemService implements IFileSystemService {
     return current;
   }
 
-  private async readFileInternal(
-    handle: FileSystemFileHandle,
-  ): Promise<string> {
-    const file = await handle.getFile();
-    return file.text();
+  /** Байти, а не текст: копія й перейменування не сміють міняти кодування. */
+  private async readBytes(path: string) {
+    const file = await this.readFileAsBlob(path);
+    return new Uint8Array(await file.arrayBuffer());
   }
 
   private getExtension(f: string): string {

@@ -234,6 +234,42 @@ describe.each(["tauri", "browser"] as const)("файлова служба: %s", 
   });
 });
 
+describe.each(["tauri", "browser"] as const)("не UTF-8: %s", (kind) => {
+  /** «Привіт» у windows-1251. */
+  const cp1251 = new Uint8Array([0xcf, 0xf0, 0xe8, 0xe2, 0xb3, 0xf2]);
+
+  it("картка позначена, а звичайна — ні", async () => {
+    const fs = await service(kind, {
+      "a/old.txt": cp1251,
+      "a/x.txt": "Привіт",
+    });
+    const [{ cards }] = await fs.readDirectory();
+    const flags = Object.fromEntries(cards.map((c) => [c.fileName, c.notUtf8]));
+    expect(flags).toEqual({ "old.txt": true, "x.txt": undefined });
+  });
+
+  it("перейменування, копія й перенесення лишають ті самі байти", async () => {
+    const fs = await service(kind, { "a/old.txt": cp1251, "b/x.txt": "1" });
+    await fs.renameFile("a/old.txt", "new.txt");
+    await fs.renameFile("a/new.txt", "New.txt");
+    await fs.copyFile("a/New.txt", "copy.txt");
+    await fs.moveFile("a/New.txt", "b");
+    expect(world.disk.bytes("a/copy.txt")).toEqual(cp1251);
+    expect(world.disk.bytes("b/New.txt")).toEqual(cp1251);
+  });
+
+  it("налаштування не переписуються", async () => {
+    const text = new Uint8Array([
+      ...new TextEncoder().encode('{"cards":{"'),
+      ...cp1251,
+      ...new TextEncoder().encode('":{}}}'),
+    ]);
+    const fs = await service(kind, { [`a/${CONFIG}`]: text });
+    await expect(fs.readConfig("a")).rejects.toThrow("не в UTF-8");
+    expect(world.disk.files()).toEqual([`a/${CONFIG}`]);
+  });
+});
+
 describe("лише застосунок", () => {
   it("видалене лягає в кошик", async () => {
     const fs = await service("tauri", { "a/x.txt": "X", "b/y.txt": "Y" });

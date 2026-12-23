@@ -218,6 +218,7 @@ describe("дії з файлами", () => {
   it("видалена картка — в кошику, а без кошика питаємо окремо", async () => {
     await open({ "a/1.txt": "1", "a/2.txt": "2" });
     await fsState.deleteCard(card("a/1.txt"));
+    expect(uiState.activeActionConfirmation?.message).toContain("в кошик");
     await confirmAll();
     expect(world.disk.trash).toEqual(["a/1.txt"]);
 
@@ -484,6 +485,18 @@ describe("зниклі файли", () => {
     toasts = [];
     await fsState.removeOrphanedConfig(stale);
     expect(toasts).toEqual(["Не вдалося змінити запис!"]);
+  });
+});
+
+describe("не UTF-8", () => {
+  it("збереження відмовляє й не чіпає файлу", async () => {
+    const bytes = new Uint8Array([0xcf, 0xf0, 0xe8]);
+    world.disk = new FakeDisk({ "a/1.txt": bytes });
+    uiState.selectTab(0, 0);
+    await fsState.refreshTabs();
+    await expect(fsState.saveCard(card("a/1.txt"), "нове")).rejects.toThrow();
+    expect(world.disk.bytes("a/1.txt")).toEqual(bytes);
+    expect(toasts.at(-1)).toContain("не в UTF-8");
   });
 });
 

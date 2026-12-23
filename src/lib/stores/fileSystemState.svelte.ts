@@ -27,6 +27,7 @@ import {
   isServiceFolder,
   isUnreadable,
 } from "../services/tabContents";
+import { NotUtf8Error } from "../services/textEncoding";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
@@ -574,6 +575,7 @@ function debouncedSaveTabConfig(tab: Tab): void {
 
 async function saveCard(card: Card, newContent: string): Promise<void> {
   try {
+    if (card.notUtf8) throw new NotUtf8Error(card.fileName);
     let isNewCard = false;
     if (card.isNewMock || !card.filePath || card.filePath.startsWith("new-")) {
       isNewCard = true;
@@ -671,6 +673,15 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
   }
 }
 
+/** Що буде з файлами: у застосунку вони йдуть у кошик, у браузері його немає. */
+function deletionFate(count: number): string {
+  if (getFSService().hasTrash)
+    return count === 1 ? "Файл піде в кошик." : "Файли підуть у кошик.";
+  return count === 1
+    ? "Файл зникне назавжди: у браузері кошика немає."
+    : "Файли зникнуть назавжди: у браузері кошика немає.";
+}
+
 async function deleteCard(card: Card): Promise<void> {
   const tab = fsState.activeTab;
   if (!tab) return;
@@ -678,7 +689,7 @@ async function deleteCard(card: Card): Promise<void> {
   uiState.openActionConfirmation({
     card,
     title: "Видалення сніпета",
-    message: `Ви впевнені, що хочете видалити "${card.name}"?`,
+    message: `Ви впевнені, що хочете видалити "${card.name}"? ${deletionFate(1)}`,
     total: 1,
     onConfirm: () => removeCards(tab, [card]),
   });
@@ -688,12 +699,9 @@ async function deleteCardsBatch(cards: Card[]): Promise<void> {
   const tab = fsState.activeTab;
   if (!tab || cards.length === 0) return;
 
-  const fate = getFSService().hasTrash
-    ? "Файли підуть у кошик."
-    : "Цю дію неможливо скасувати.";
   uiState.openActionConfirmation({
     title: "Масове видалення",
-    message: `Ви впевнені, що хочете видалити ${cards.length} сніпетів? ${fate}`,
+    message: `Ви впевнені, що хочете видалити ${cards.length} сніпетів? ${deletionFate(cards.length)}`,
     total: 1,
     onConfirm: async () => {
       await removeCards(tab, cards);
@@ -929,7 +937,7 @@ async function deleteTab(tab: Tab): Promise<void> {
 
   uiState.openActionConfirmation({
     title: "Видалення вкладки",
-    message: `Ви впевнені, що хочете видалити вкладку "${tab.name}" з усіма файлами?`,
+    message: `Ви впевнені, що хочете видалити вкладку "${tab.name}" з усіма файлами? ${deletionFate(2)}`,
     total: 2, // Double confirmation for tabs for safety
     onConfirm: () => removeTab(tab),
   });
