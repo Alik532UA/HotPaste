@@ -47,3 +47,13 @@ export const isUnreadable = (tab: Tab, cardKey: string): boolean =>
   (tab.unreadable ?? []).some(
     (path) => path === "" || cardKey === path || cardKey.startsWith(`${path}/`),
   );
+
+/** Спершу вкладки з номером за номером, далі решта за назвою. */
+export function sortTabs(tabs: Tab[], order: string[]): void {
+  const place = new Map(order.map((path, at) => [path, at]));
+  tabs.sort(
+    (a, b) =>
+      (place.get(a.path) ?? order.length) -
+        (place.get(b.path) ?? order.length) || a.path.localeCompare(b.path),
+  );
+}

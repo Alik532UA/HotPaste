@@ -16,6 +16,7 @@ import {
 import {
   isServiceFolder,
   isTabFolder,
+  sortTabs,
   type FolderContents,
 } from "./tabContents";
 import { TauriFileSystemService } from "./tauriFileSystem";
@@ -267,13 +268,7 @@ class LocalFileSystemService implements IFileSystemService {
       }
     }
 
-    const tabOrder = rootConfig.tab?.tabOrder || [];
-    tabs.sort((a, b) => {
-      const indexA = tabOrder.indexOf(a.path);
-      const indexB = tabOrder.indexOf(b.path);
-      if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-      return a.path.localeCompare(b.path);
-    });
+    sortTabs(tabs, rootConfig.tab?.tabOrder ?? []);
 
     if (rootFiles.length > 0 || rootUnreadable.length > 0) {
       tabs.unshift({

@@ -175,6 +175,18 @@ describe.each(["tauri", "browser"] as const)("файлова служба: %s", 
     expect(tabs[3].subfolders).toEqual([]);
   });
 
+  it("вкладки без номера стають після впорядкованих, за назвою", async () => {
+    const fs = await service(kind, {
+      "a/1.txt": "1",
+      "b/1.txt": "1",
+      "c/1.txt": "1",
+      "d/1.txt": "1",
+      [CONFIG]: '{"tab":{"tabOrder":["d","gone","b"]}}',
+    });
+    const tabs = await fs.readDirectory();
+    expect(tabs.map((t) => t.path)).toEqual(["d", "b", "a", "c"]);
+  });
+
   it("запис налаштувань читається назад і не лишає тимчасового файлу", async () => {
     const fs = await service(kind, { "a/note.txt": "1" });
     await fs.writeConfig("a", { cards: { "note.txt": { hotkey: "KeyQ" } } });
