@@ -36,6 +36,8 @@ export interface IFileSystemService {
   readFileAsBlob(path: string): Promise<Blob>;
   writeFile(path: string, content: string | Uint8Array): Promise<void>;
   exists(path: string): Promise<boolean>;
+  /** Розмір і дата файлу: за ними його впізнають після перейменування. */
+  stat(path: string): Promise<FileStamp>;
   /** Чи видалене можна повернути. Браузер кошика не має. */
   readonly hasTrash: boolean;
   /** У кошик; `NoTrashError` — для цього диска його немає. `permanent` — назавжди. */
@@ -70,6 +72,11 @@ export interface IFileSystemService {
   restoreAccessWithGesture(): Promise<boolean>;
   /** Назва теки з минулого сеансу — для підпису кнопки відновлення. */
   pendingRootName(): string;
+}
+
+export interface FileStamp {
+  size: number;
+  lastModified: number;
 }
 
 export type RestoreState = "granted" | "needs-gesture" | "none";
@@ -295,6 +302,13 @@ class LocalFileSystemService implements IFileSystemService {
   async readFileAsBlob(path: string): Promise<Blob> {
     const handle = await this.getFileHandle(path);
     return await handle.getFile();
+  }
+
+  async stat(path: string): Promise<FileStamp> {
+    const { size, lastModified } = await (
+      await this.getFileHandle(path)
+    ).getFile();
+    return { size, lastModified };
   }
 
   async writeFile(path: string, content: string): Promise<void> {

@@ -3,7 +3,7 @@
  * Uses @tauri-apps/plugin-fs and @tauri-apps/api/path.
  */
 
-import type { IFileSystemService, RestoreState } from "./fileSystem";
+import type { FileStamp, IFileSystemService, RestoreState } from "./fileSystem";
 import type { Tab, Card, HotPasteConfig } from "../types";
 import { CONFIG_FILENAME } from "../types";
 import {
@@ -373,10 +373,8 @@ export class TauriFileSystemService implements IFileSystemService {
     pathStr: string,
   ): Promise<Pick<Card, "content" | "size" | "lastModified"> | null> {
     try {
-      const { fs } = await this.getApi();
       const content = await this.readFileInternal(pathStr);
-      const { size, mtime } = await fs.stat(await this.resolvePath(pathStr));
-      return { content, size, lastModified: mtime?.getTime() ?? 0 };
+      return { content, ...(await this.stat(pathStr)) };
     } catch (err) {
       logService.error("TauriFS", `Unreadable file: ${pathStr}`, err);
       return null;
@@ -417,6 +415,12 @@ export class TauriFileSystemService implements IFileSystemService {
       data = content;
     }
     await fs.writeFile(fullPath, data);
+  }
+
+  async stat(pathStr: string): Promise<FileStamp> {
+    const { fs } = await this.getApi();
+    const { size, mtime } = await fs.stat(await this.resolvePath(pathStr));
+    return { size, lastModified: mtime?.getTime() ?? 0 };
   }
 
   async exists(pathStr: string): Promise<boolean> {

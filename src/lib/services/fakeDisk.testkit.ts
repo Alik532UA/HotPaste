@@ -3,41 +3,59 @@
  * браузера. Обидві служби проходять ті самі перевірки на тому самому вмісті.
  *
  * Як справжні: `rename` і `writeFile` пишуть поверх МОВЧКИ, регістр літер в
- * іменах не розрізняється, запис у неіснуючу теку падає.
+ * іменах не розрізняється, запис у неіснуючу теку падає. Кожен запис ставить нову
+ * дату, а перейменування й копія застосунку лишають стару.
  */
 export const ROOT = "C:/Docs/HotPaste";
 
 const missing = (path: string) =>
   Object.assign(new Error(`not found: ${path}`), { name: "NotFoundError" });
 
+interface Node {
+  path: string;
+  /** `null` — тека. */
+  bytes: Uint8Array | null;
+  mtime: number;
+}
+
+const encode = (data: string | Uint8Array) =>
+  typeof data === "string" ? new TextEncoder().encode(data) : data;
+const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
 export class FakeDisk {
-  /** Нижній регістр → справжній шлях; `null` — тека. */
-  private nodes = new Map<string, { path: string; text: string | null }>();
+  /** Нижній регістр → вузол зі справжнім шляхом. */
+  private nodes = new Map<string, Node>();
+  private clock = 1000;
   /** Шляхи, читання яких падає: зайнятий файл або тека без дозволу. */
   busy = new Set<string>();
   trash: string[] = [];
   trashAvailable = true;
 
-  constructor(files: Record<string, string> = {}) {
+  constructor(files: Record<string, string | Uint8Array> = {}) {
     this.mkdir(ROOT);
-    for (const [path, text] of Object.entries(files)) this.put(path, text);
+    for (const [path, data] of Object.entries(files)) this.put(path, data);
   }
 
-  /** Шлях відносно кореня. */
-  put(path: string, text: string): void {
+  /** Шлях відносно кореня. `mtime` — коли дата важлива: розпакований архів. */
+  put(path: string, data: string | Uint8Array, mtime?: number): void {
     const full = `${ROOT}/${path}`;
     this.mkdir(full.slice(0, full.lastIndexOf("/")));
-    this.write(full, text);
+    this.write(full, data, mtime);
+  }
+
+  bytes(path: string): Uint8Array | undefined {
+    return this.nodes.get(`${ROOT}/${path}`.toLowerCase())?.bytes ?? undefined;
   }
 
   text(path: string): string | undefined {
-    return this.nodes.get(`${ROOT}/${path}`.toLowerCase())?.text ?? undefined;
+    const bytes = this.bytes(path);
+    return bytes && decode(bytes);
   }
 
   /** Усі файли відносно кореня. */
   files(): string[] {
     return [...this.nodes.values()]
-      .filter((node) => node.text !== null)
+      .filter((node) => node.bytes !== null)
       .map((node) => node.path.slice(ROOT.length + 1))
       .sort();
   }
@@ -47,7 +65,7 @@ export class FakeDisk {
   }
 
   isDirectory(full: string): boolean {
-    return this.nodes.get(full.toLowerCase())?.text === null;
+    return this.nodes.get(full.toLowerCase())?.bytes === null;
   }
 
   mkdir(full: string): void {
@@ -55,23 +73,27 @@ export class FakeDisk {
     for (let i = 1; i <= parts.length; i++) {
       const path = parts.slice(0, i).join("/");
       if (!this.has(path))
-        this.nodes.set(path.toLowerCase(), { path, text: null });
+        this.nodes.set(path.toLowerCase(), { path, bytes: null, mtime: 0 });
     }
   }
 
-  read(full: string): string {
+  read(full: string): { bytes: Uint8Array; mtime: number } {
     if (this.busy.has(full.slice(ROOT.length + 1)))
       throw new Error("os error 32");
     const node = this.nodes.get(full.toLowerCase());
-    if (node?.text == null) throw missing(full);
-    return node.text;
+    if (node?.bytes == null) throw missing(full);
+    return { bytes: node.bytes, mtime: node.mtime };
   }
 
-  write(full: string, text: string): void {
+  write(
+    full: string,
+    data: string | Uint8Array,
+    mtime = (this.clock += 1000),
+  ): void {
     if (!this.isDirectory(full.slice(0, full.lastIndexOf("/"))))
       throw missing(full);
     const path = this.nodes.get(full.toLowerCase())?.path ?? full;
-    this.nodes.set(full.toLowerCase(), { path, text });
+    this.nodes.set(full.toLowerCase(), { path, bytes: encode(data), mtime });
   }
 
   remove(full: string): void {
@@ -92,7 +114,7 @@ export class FakeDisk {
     for (const [other] of moved) this.nodes.delete(other);
     for (const [, node] of moved) {
       const path = to + node.path.slice(from.length);
-      this.nodes.set(path.toLowerCase(), { path, text: node.text });
+      this.nodes.set(path.toLowerCase(), { ...node, path });
     }
   }
 
@@ -108,7 +130,7 @@ export class FakeDisk {
       .map(([, node]) => ({
         name: node.path.slice(prefix.length),
         path: node.path,
-        isFile: node.text !== null,
+        isFile: node.bytes !== null,
       }));
   }
 
@@ -122,15 +144,16 @@ export class FakeDisk {
         isFile,
         isDirectory: !isFile,
       })),
-    stat: async (path: string) => ({
-      size: this.read(path).length,
-      mtime: new Date(1000),
-    }),
-    readFile: async (path: string) => new TextEncoder().encode(this.read(path)),
-    writeFile: async (path: string, data: Uint8Array) =>
-      this.write(path, new TextDecoder().decode(data)),
-    copyFile: async (from: string, to: string) =>
-      this.write(to, this.read(from)),
+    stat: async (path: string) => {
+      const { bytes, mtime } = this.read(path);
+      return { size: bytes.length, mtime: new Date(mtime) };
+    },
+    readFile: async (path: string) => this.read(path).bytes,
+    writeFile: async (path: string, data: Uint8Array) => this.write(path, data),
+    copyFile: async (from: string, to: string) => {
+      const { bytes, mtime } = this.read(from);
+      this.write(to, bytes, mtime);
+    },
     rename: async (from: string, to: string) => this.rename(from, to),
     remove: async (path: string) => this.remove(path),
   };
@@ -183,15 +206,16 @@ export class FakeDisk {
       kind: "file",
       name: full.split("/").pop(),
       getFile: async () => {
-        const text = this.read(full);
+        const { bytes, mtime } = this.read(full);
         return {
-          size: text.length,
-          lastModified: 1000,
-          text: async () => text,
+          size: bytes.length,
+          lastModified: mtime,
+          text: async () => decode(bytes),
+          arrayBuffer: async () => new Uint8Array(bytes).buffer,
         };
       },
       createWritable: async () => ({
-        write: async (text: string) => this.write(full, text),
+        write: async (data: string | Uint8Array) => this.write(full, data),
         close: async () => {},
       }),
     };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeDisk } from "../services/fakeDisk.testkit";
+import { FakeDisk, ROOT } from "../services/fakeDisk.testkit";
 import type { HotPasteConfig } from "../types";
 
 const world = vi.hoisted(() => ({
@@ -298,6 +298,77 @@ describe("непрочитані файли", () => {
     await fsState.refreshTabs();
     expect(fsState.tabs.map((t) => t.path)).toEqual(["a"]);
     expect(toasts).toContain("Не вдалося прочитати папку!");
+  });
+});
+
+describe("файл перейменували поза застосунком", () => {
+  /** Як у провіднику: дата й розмір лишаються. */
+  const rename = (from: string, to: string) =>
+    world.disk.rename(`${ROOT}/${from}`, `${ROOT}/${to}`);
+  const colored = async () => {
+    await fsState.updateCardSettings(card("a/1.txt"), { color: "red" });
+  };
+
+  it("після правки картки він упізнається", async () => {
+    await open({ "a/1.txt": "1" });
+    await colored();
+    await fsState.saveCard(card("a/1.txt"), "довший текст");
+    rename("a/1.txt", "a/9.txt");
+    await fsState.refreshTabs();
+    expect(tab("a").cards).toHaveLength(1);
+    expect(card("a/9.txt").color).toBe("red");
+  });
+
+  it("після перенесення в папку теж", async () => {
+    await open({ "a/1.txt": "1" });
+    await colored();
+    await fsState.moveCardToFolder(card("a/1.txt"), "sub");
+    rename("a/sub/1.txt", "a/sub/9.txt");
+    await fsState.refreshTabs();
+    expect(card("a/sub/9.txt").color).toBe("red");
+  });
+
+  const entry = (size: number) => ({
+    color: "red",
+    strikethrough: [],
+    fingerprint: { size, lastModified: 5 },
+  });
+  async function unpacked(cards: object, files: Record<string, string>) {
+    world.disk = new FakeDisk({ [`a/${CONFIG}`]: json({ cards } as any) });
+    for (const [path, text] of Object.entries(files))
+      world.disk.put(path, text, 5);
+    uiState.selectTab(0, 0);
+    await fsState.refreshTabs();
+    return tab("a").cards.map((c) => [c.fileName, c.color, !!c.isMissing]);
+  }
+
+  it("сама лише дата не дає чужих налаштувань", async () => {
+    expect(
+      await unpacked({ "gone.txt": entry(10) }, { "a/other.txt": "1" }),
+    ).toEqual([
+      ["gone.txt", "red", true],
+      ["other.txt", null, false],
+    ]);
+  });
+
+  it("два однакові файли — не вгадуємо", async () => {
+    const cards = await unpacked(
+      { "gone.txt": entry(1) },
+      { "a/x.txt": "1", "a/y.txt": "2" },
+    );
+    expect(cards).toEqual([
+      ["gone.txt", "red", true],
+      ["x.txt", null, false],
+      ["y.txt", null, false],
+    ]);
+  });
+
+  it("два однакові записи — теж", async () => {
+    const cards = await unpacked(
+      { "gone.txt": entry(1), "lost.txt": entry(1) },
+      { "a/x.txt": "1" },
+    );
+    expect(cards.at(-1)).toEqual(["x.txt", null, false]);
   });
 });
 

@@ -2,9 +2,16 @@
  * File System State — Manages directories, files, tabs, and metadata reconciliation.
  */
 
-import type { Tab, Card, HotPasteConfig, TabType } from "../types";
+import type {
+  Tab,
+  Card,
+  CardConfigEntry,
+  HotPasteConfig,
+  TabType,
+} from "../types";
 import {
   createFileSystemService,
+  type FileStamp,
   type IFileSystemService,
 } from "../services/fileSystem";
 import {
@@ -168,6 +175,24 @@ function rekeyCard(
   delete config.cards[oldKey];
   if (newKey !== null) config.cards[newKey] = entry;
   return true;
+}
+
+/**
+ * Після запису на диск у файлу нові розмір і дата, а впізнають його за ними.
+ * Не прочиталися — не біда: збереження вже відбулося.
+ */
+async function restamp(
+  target: Card | CardConfigEntry | undefined,
+  path: string,
+): Promise<void> {
+  if (!target) return;
+  try {
+    const stamp = await getFSService().stat(path);
+    if ("filePath" in target) Object.assign(target, stamp);
+    else target.fingerprint = stamp;
+  } catch (err) {
+    logService.warn("fsState", `No file stamp for ${path}`, err);
+  }
 }
 
 const SAVE_DELAY_MS = 500;
@@ -376,21 +401,26 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
       const unrecognizedCards = tab.cards.filter(
         (c) => !config.cards![getCardKey(c)],
       );
+      const stampOf = (file?: FileStamp) =>
+        file && `${file.size}/${file.lastModified}`;
+      const orphanStamps = orphanedKeys.map((key) =>
+        stampOf(config.cards![key].fingerprint),
+      );
       for (const orphanKey of orphanedKeys) {
         const orphanConfig = config.cards[orphanKey];
         if (!orphanConfig.fingerprint) continue;
 
-        let match = unrecognizedCards.find(
-          (c) =>
-            c.size === orphanConfig.fingerprint?.size &&
-            c.lastModified === orphanConfig.fingerprint?.lastModified,
+        // Лише однозначно: файли з одного архіву мають спільну дату, і чужі
+        // налаштування гірші за «файл не знайдено» з кнопкою «звʼязати».
+        const stamp = stampOf(orphanConfig.fingerprint);
+        const candidates = unrecognizedCards.filter(
+          (c) => stampOf(c) === stamp,
         );
-
-        if (!match) {
-          match = unrecognizedCards.find(
-            (c) => c.lastModified === orphanConfig.fingerprint?.lastModified,
-          );
-        }
+        const match =
+          candidates.length === 1 &&
+          orphanStamps.filter((other) => other === stamp).length === 1
+            ? candidates[0]
+            : undefined;
 
         if (match) {
           const newKey = getCardKey(match);
@@ -624,6 +654,7 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
       card.strikethrough,
     );
     card.content = newContent;
+    await restamp(card, card.filePath);
     if (card.isNewMock) delete card.isNewMock;
 
     // CRITICAL: Save metadata to _hotpaste.json BEFORE refreshing tabs,
@@ -738,8 +769,14 @@ async function duplicateCard(card: Card): Promise<void> {
       );
       const { cards } = configs[tab.path];
       const original = cards?.[getCardKey(card)];
-      if (cards && original)
-        cards[getCardKey({ ...card, fileName })] = structuredClone(original);
+      if (cards && original) {
+        const copy = structuredClone(original);
+        cards[getCardKey({ ...card, fileName })] = copy;
+        await restamp(
+          copy,
+          inDirectory(folderPath(tab, card.subfolder), fileName),
+        );
+      }
     });
     await refreshTabs();
     uiState.showToast(`Дубльовано: ${card.name}`);
@@ -762,7 +799,11 @@ async function moveCardToTab(card: Card, targetTabPath: string): Promise<void> {
       );
       const key = getCardKey(card);
       const entry = configs[sourceTab.path].cards?.[key];
-      if (entry) (configs[targetTabPath].cards ??= {})[newKey] = { ...entry };
+      if (entry) {
+        const moved = { ...entry };
+        (configs[targetTabPath].cards ??= {})[newKey] = moved;
+        await restamp(moved, inDirectory(targetTabPath, newKey));
+      }
       rekeyCard(configs[sourceTab.path], key, null);
     });
     await refreshTabs();
@@ -785,10 +826,11 @@ async function moveCardToFolder(
       const target = folderPath(tab, targetSubfolder);
       if (targetSubfolder) await getFSService().createDirectory(target);
       const fileName = await getFSService().moveFile(card.filePath, target);
-      rekeyCard(
-        configs[tab.path],
-        getCardKey(card),
-        getCardKey({ subfolder: targetSubfolder, fileName }),
+      const newKey = getCardKey({ subfolder: targetSubfolder, fileName });
+      rekeyCard(configs[tab.path], getCardKey(card), newKey);
+      await restamp(
+        configs[tab.path].cards?.[newKey],
+        inDirectory(target, fileName),
       );
     });
     await refreshTabs();
@@ -846,10 +888,11 @@ async function renamePhysicalFile(
     await flushPendingSaves();
     await editConfigs([tab.path], async (configs) => {
       await getFSService().renameFile(card.filePath, newFileName);
-      rekeyCard(
-        configs[tab.path],
-        getCardKey(card),
-        getCardKey({ ...card, fileName: newFileName }),
+      const newKey = getCardKey({ ...card, fileName: newFileName });
+      rekeyCard(configs[tab.path], getCardKey(card), newKey);
+      await restamp(
+        configs[tab.path].cards?.[newKey],
+        inDirectory(folderPath(tab, card.subfolder), newFileName),
       );
     });
     await refreshTabs();
