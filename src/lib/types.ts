@@ -103,6 +103,8 @@ export interface CardConfigEntry {
   color?: string | null;
   borderColor?: string | null;
   strikethrough?: number[];
+  /** Hashes of the struck lines, in the order of `strikethrough` */
+  strikethroughMarks?: string[];
   /** System fingerprint for recovery (size + lastModified) */
   fingerprint?: {
     size: number;

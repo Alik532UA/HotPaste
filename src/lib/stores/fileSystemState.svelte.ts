@@ -18,6 +18,11 @@ import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
 import { QWERTY_CODES } from "../utils/keyboardLayout";
+import {
+  lineMarks,
+  remapStrikethrough,
+  verifyStrikethrough,
+} from "../utils/strikethrough";
 
 // --- Singleton state ---
 
@@ -403,6 +408,16 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
     }
   }
 
+  for (const card of tab.cards) {
+    const saved = config.cards?.[getCardKey(card)];
+    if (card.isMissing || !saved?.strikethrough) continue;
+    card.strikethrough = verifyStrikethrough(
+      card.content,
+      saved.strikethrough,
+      saved.strikethroughMarks,
+    );
+  }
+
   // Restore tab metadata
   if (config.tab) {
     tab.displayName = config.tab.displayName || null;
@@ -467,9 +482,16 @@ async function saveTabConfig(tab: Tab): Promise<boolean> {
           size: card.size,
           lastModified: card.lastModified,
         };
-        if (card.strikethrough?.length > 0)
+        if (card.strikethrough?.length > 0) {
           cInfo.strikethrough = [...card.strikethrough];
-        else delete cInfo.strikethrough;
+          cInfo.strikethroughMarks = lineMarks(
+            card.content,
+            card.strikethrough,
+          );
+        } else {
+          delete cInfo.strikethrough;
+          delete cInfo.strikethroughMarks;
+        }
       }
     });
     return true;
@@ -553,6 +575,11 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
     }
 
     await getFSService().writeFile(card.filePath, newContent);
+    card.strikethrough = remapStrikethrough(
+      card.content,
+      newContent,
+      card.strikethrough,
+    );
     card.content = newContent;
     if (card.isNewMock) delete card.isNewMock;
 

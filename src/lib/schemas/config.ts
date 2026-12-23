@@ -16,6 +16,7 @@ export const CardConfigSchema = z.object({
   color: z.string().nullable().optional(),
   borderColor: z.string().nullable().optional(),
   strikethrough: z.array(z.number()).default([]),
+  strikethroughMarks: z.array(z.string()).optional(),
   fingerprint: z
     .object({
       size: z.number(),

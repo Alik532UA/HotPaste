@@ -227,6 +227,50 @@ describe("дії з файлами", () => {
   });
 });
 
+describe("закреслені рядки", () => {
+  const copied = async (path: string) => {
+    let text = "";
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: async (value: string) => void (text = value) },
+    });
+    await fsState.copyCard(card(path));
+    vi.unstubAllGlobals();
+    return text;
+  };
+
+  it("правка картки не зсуває позначки на інший рядок", async () => {
+    await open({ "a/1.txt": "хліб\nсіль\nчай" });
+    fsState.toggleStrikethrough(card("a/1.txt"), 1);
+    await fsState.saveCard(card("a/1.txt"), "сир\nхліб\nсіль\nчай");
+    expect(await copied("a/1.txt")).toBe("сир\nхліб\nчай");
+
+    await fsState.refreshTabs();
+    expect(card("a/1.txt").strikethrough).toEqual([2]);
+    expect(await copied("a/1.txt")).toBe("сир\nхліб\nчай");
+  });
+
+  it("змінений закреслений рядок знову копіюється", async () => {
+    await open({ "a/1.txt": "хліб\nсіль" });
+    fsState.toggleStrikethrough(card("a/1.txt"), 1);
+    await fsState.saveCard(card("a/1.txt"), "хліб\nсіль морська");
+    expect(await copied("a/1.txt")).toBe("хліб\nсіль морська");
+    expect(configOf("a").cards?.["1.txt"].strikethrough ?? []).toEqual([]);
+  });
+
+  it("файл змінили іншою програмою — позначка йде за рядком", async () => {
+    await open({ "a/1.txt": "хліб\nсіль\nчай" });
+    fsState.toggleStrikethrough(card("a/1.txt"), 1);
+    await fsState.saveCurrentTabConfig();
+    world.disk.put("a/1.txt", "сир\nхліб\nсіль\nчай");
+    await fsState.refreshTabs();
+    expect(await copied("a/1.txt")).toBe("сир\nхліб\nчай");
+
+    world.disk.put("a/1.txt", "сир\nхліб\nчай");
+    await fsState.refreshTabs();
+    expect(await copied("a/1.txt")).toBe("сир\nхліб\nчай");
+  });
+});
+
 describe("зниклі файли", () => {
   const ghost = {
     hotkey: "KeyZ",
