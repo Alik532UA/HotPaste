@@ -6,16 +6,30 @@
 import type { IFileSystemService, RestoreState } from "./fileSystem";
 import type { Tab, Card, HotPasteConfig } from "../types";
 import { CONFIG_FILENAME } from "../types";
-import { HotPasteConfigSchema } from "../schemas/config";
+import {
+  assertNameFree,
+  configPath,
+  freeName,
+  NoTrashError,
+  readConfigFile,
+  splitPath,
+} from "./configFile";
 import * as fs from "@tauri-apps/plugin-fs";
 import * as path from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { logService } from "./logService.svelte";
+import { storage } from "./storage";
+
+/** Шлях до обраної теки. Дозвіл на неї памʼятає `tauri-plugin-persisted-scope`. */
+const ROOT_KEY = "hp_custom_root";
 
 export class TauriFileSystemService implements IFileSystemService {
   private customRoot: string | null = null;
   private isCustomPath = false;
+  /** Обрана колись тека, якої зараз немає: диск відʼєднано або її перенесли. */
+  private missingRoot: string | null = null;
+  readonly hasTrash = true;
 
   private async getApi() {
     return { fs, path };
@@ -23,6 +37,7 @@ export class TauriFileSystemService implements IFileSystemService {
 
   async setProjectRoot(pathStr: string | null): Promise<boolean> {
     this.customRoot = pathStr;
+    storage.remove(ROOT_KEY);
     this.isCustomPath = false; // Internal project roots are relative to HotPaste documents folder
     if (pathStr) {
       // Ensure directory exists
@@ -68,12 +83,16 @@ export class TauriFileSystemService implements IFileSystemService {
       const selected = await openDialog({
         directory: true,
         multiple: false,
+        // Без цього дозвіл дістає лише верхній рівень, а вкладки — це підпапки.
+        recursive: true,
         title: "Виберіть папку для HotPaste",
       });
 
       if (selected && typeof selected === "string") {
         this.customRoot = selected;
         this.isCustomPath = true;
+        this.missingRoot = null;
+        storage.set(ROOT_KEY, selected);
         logService.info("TauriFS", `Selected custom directory: ${selected}`);
         return true;
       }
@@ -98,21 +117,34 @@ export class TauriFileSystemService implements IFileSystemService {
   }
 
   /*
-   * Відновлювати нічого: тека застосунку — це завжди
-   * `Документи/HotPaste`, і дозволу на неї браузер не питає. Три методи
-   * нижче існують заради спільного інтерфейсу з браузерною версією, де
-   * дескриптор теки живе в IndexedDB й потребує дозволу окремо.
+   * Стандартна тека — `Документи/HotPaste`, і питати на неї нічого не треба.
+   * Обрана людиною запамʼятовується шляхом. Якщо її зараз немає, стандартна
+   * НЕ відкривається мовчки: це виглядало б так, ніби всі дані зникли.
    */
   async tryRestoreAccess(): Promise<RestoreState> {
-    return "granted";
+    const saved = storage.get(ROOT_KEY);
+    if (!saved) return "granted";
+
+    const { fs } = await this.getApi();
+    if (await fs.exists(saved).catch(() => false)) {
+      this.customRoot = saved;
+      this.isCustomPath = true;
+      this.missingRoot = null;
+      return "granted";
+    }
+    logService.warn("TauriFS", `Saved directory is unavailable: ${saved}`);
+    this.missingRoot = saved;
+    return "needs-gesture";
   }
 
+  /** Диск могли вже підʼєднати; якщо ні — людина обирає теку знову. */
   async restoreAccessWithGesture(): Promise<boolean> {
-    return true;
+    if ((await this.tryRestoreAccess()) === "granted") return true;
+    return this.requestAccess();
   }
 
   pendingRootName(): string {
-    return "";
+    return this.missingRoot?.split(/[/\\]/).pop() ?? "";
   }
 
   getRootName(): string {
@@ -158,12 +190,12 @@ export class TauriFileSystemService implements IFileSystemService {
 
     const tabs: Tab[] = [];
     const rootFiles: Card[] = [];
-    const rootConfig = await this.readConfig("__root__");
+    const rootConfig = await this.readConfigOrEmpty("__root__");
 
     for (const entry of entries as any[]) {
       const name = entry.name || "";
       if (entry.isDirectory) {
-        const config = await this.readConfig(name);
+        const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
         const subfolders: string[] = [];
         const cards = await this.readCardsFromDirectoryRecursive(
@@ -202,6 +234,7 @@ export class TauriFileSystemService implements IFileSystemService {
         if (SUPPORTED_EXTENSIONS.includes(ext) && name !== CONFIG_FILENAME) {
           const content = await this.readFileInternal(`__root__/${name}`);
           const cardConfig = rootConfig.cards?.[name] || {};
+          const stat = await fs.stat(await this.resolvePath(name));
           rootFiles.push({
             id: `__root__/${name}`,
             name: cardConfig.displayName || this.cleanName(name),
@@ -217,8 +250,8 @@ export class TauriFileSystemService implements IFileSystemService {
             color: cardConfig.color || null,
             borderColor: cardConfig.borderColor || null,
             strikethrough: cardConfig.strikethrough || [],
-            size: 0,
-            lastModified: Date.now(),
+            size: stat.size,
+            lastModified: stat.mtime?.getTime() ?? 0,
           });
         }
       }
@@ -356,18 +389,43 @@ export class TauriFileSystemService implements IFileSystemService {
     await fs.writeFile(fullPath, data);
   }
 
-  async deleteFile(pathStr: string): Promise<void> {
+  async exists(pathStr: string): Promise<boolean> {
+    const { fs } = await this.getApi();
+    return fs.exists(await this.resolvePath(pathStr));
+  }
+
+  async deleteFile(pathStr: string, permanent = false): Promise<void> {
+    await this.remove(pathStr, permanent);
+  }
+
+  private async remove(pathStr: string, permanent: boolean): Promise<void> {
     const { fs } = await this.getApi();
     const fullPath = await this.resolvePath(pathStr);
-    await fs.remove(fullPath);
+    if (permanent) {
+      await fs.remove(fullPath, { recursive: true });
+      return;
+    }
+    try {
+      await invoke("move_to_trash", { path: fullPath });
+    } catch (error) {
+      if (error === "no-trash") throw new NoTrashError();
+      throw error;
+    }
   }
 
   async renameFile(pathStr: string, newName: string): Promise<void> {
     const { fs } = await this.getApi();
-    const fullPath = await this.resolvePath(pathStr);
-    const parentDir = fullPath.split(/[/\\]/).slice(0, -1).join("/");
-    const newFullPath = `${parentDir}/${newName}`;
-    await fs.rename(fullPath, newFullPath);
+    const { dir, name } = splitPath(pathStr);
+    await assertNameFree(this, dir, name, newName);
+    await fs.rename(
+      await this.resolvePath(pathStr),
+      await this.resolveIn(dir, newName),
+    );
+  }
+
+  private async resolveIn(dir: string, name: string): Promise<string> {
+    const { path } = await this.getApi();
+    return path.join(await this.resolvePath(dir), name);
   }
 
   async createDirectory(name: string): Promise<void> {
@@ -376,58 +434,56 @@ export class TauriFileSystemService implements IFileSystemService {
     await fs.mkdir(fullPath, { recursive: true });
   }
 
-  async deleteDirectory(pathStr: string): Promise<void> {
-    const { fs } = await this.getApi();
-    const fullPath = await this.resolvePath(pathStr);
-    await fs.remove(fullPath, { recursive: true });
+  async deleteDirectory(pathStr: string, permanent = false): Promise<void> {
+    await this.remove(pathStr, permanent);
   }
 
   async renameDirectory(oldPathStr: string, newName: string): Promise<void> {
-    const { fs, path } = await this.getApi();
-    const oldFullPath = await this.resolvePath(oldPathStr);
-    const parentDir = await path.dirname(oldFullPath);
-    const newFullPath = await path.join(parentDir, newName);
-    await fs.rename(oldFullPath, newFullPath);
+    await this.renameFile(oldPathStr, newName);
   }
 
-  async copyFile(pathStr: string, newName: string): Promise<void> {
+  async copyFile(
+    pathStr: string,
+    newName: string,
+    targetDir = splitPath(pathStr).dir,
+  ): Promise<string> {
     const { fs } = await this.getApi();
-    const fullPath = await this.resolvePath(pathStr);
-    const parentDir = fullPath.split(/[/\\]/).slice(0, -1).join("/");
-    const newFullPath = `${parentDir}/${newName}`;
-    await fs.copyFile(fullPath, newFullPath);
+    const name = await freeName(this, targetDir, newName);
+    await fs.copyFile(
+      await this.resolvePath(pathStr),
+      await this.resolveIn(targetDir, name),
+    );
+    return name;
   }
 
-  async moveFile(pathStr: string, targetTabPath: string): Promise<void> {
+  async moveFile(pathStr: string, targetDir: string): Promise<string> {
     const { fs } = await this.getApi();
-    const fullPath = await this.resolvePath(pathStr);
-    const fileName = fullPath.split(/[/\\]/).pop()!;
-    const targetTabFullPath = await this.resolvePath(targetTabPath);
-    const newFullPath = `${targetTabFullPath}/${fileName}`;
-    await fs.rename(fullPath, newFullPath);
+    const name = await freeName(this, targetDir, splitPath(pathStr).name);
+    await fs.rename(
+      await this.resolvePath(pathStr),
+      await this.resolveIn(targetDir, name),
+    );
+    return name;
   }
 
   async readConfig(tabPath: string): Promise<HotPasteConfig> {
-    try {
-      const configPath =
-        tabPath === "__root__"
-          ? CONFIG_FILENAME
-          : `${tabPath}/${CONFIG_FILENAME}`;
-      const content = await this.readFile(configPath);
-      const raw = JSON.parse(content);
-      const result = HotPasteConfigSchema.safeParse(raw);
-      return result.success ? result.data : { tab: {}, cards: {} };
-    } catch {
-      return { tab: {}, cards: {} };
-    }
+    return readConfigFile(this, tabPath);
   }
 
+  /** Для показу: одна зіпсована вкладка не ховає решти. Писати з цього не можна. */
+  private async readConfigOrEmpty(tabPath: string): Promise<HotPasteConfig> {
+    return this.readConfig(tabPath).catch(() => ({ tab: {}, cards: {} }));
+  }
+
+  /** Через тимчасовий файл: обірваний запис не лишає половини налаштувань. */
   async writeConfig(tabPath: string, config: HotPasteConfig): Promise<void> {
-    const configPath =
-      tabPath === "__root__"
-        ? CONFIG_FILENAME
-        : `${tabPath}/${CONFIG_FILENAME}`;
-    await this.writeFile(configPath, JSON.stringify(config, null, 2));
+    const { fs } = await this.getApi();
+    const target = configPath(tabPath);
+    await this.writeFile(`${target}.tmp`, JSON.stringify(config, null, 2));
+    await fs.rename(
+      await this.resolvePath(`${target}.tmp`),
+      await this.resolvePath(target),
+    );
   }
 
   private async readFileInternal(pathStr: string): Promise<string> {

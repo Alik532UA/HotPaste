@@ -7,10 +7,16 @@ import {
   createFileSystemService,
   type IFileSystemService,
 } from "../services/fileSystem";
+import {
+  ConfigUnreadableError,
+  freeName,
+  inDirectory,
+  NameTakenError,
+  NoTrashError,
+} from "../services/configFile";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
-import { HotPasteConfigSchema } from "../schemas/config";
 import { QWERTY_CODES } from "../utils/keyboardLayout";
 
 // --- Singleton state ---
@@ -26,7 +32,6 @@ export function getFSService() {
 let tabs = $state<Tab[]>([]);
 let isConnected = $state(false);
 let rootName = $state("");
-let configSaveTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Тека з минулого сеансу, якій бракує лише дозволу.
@@ -95,6 +100,104 @@ export const fsState = {
   openTabInExplorer: (tab: Tab) => getFSService().openExplorer(tab.path),
 };
 
+// --- Записи налаштувань ---
+
+/** Ключ картки в налаштуваннях вкладки: `папка/файл` або просто `файл`. */
+export const getCardKey = (card: Pick<Card, "subfolder" | "fileName">) =>
+  card.subfolder ? `${card.subfolder}/${card.fileName}` : card.fileName;
+
+/** Тека на диску, у якій лежить підпапка вкладки (`null` — сама вкладка). */
+const folderPath = (tab: Tab, subfolder: string | null): string =>
+  subfolder ? inDirectory(tab.path, subfolder) : tab.path;
+
+type Configs = Record<string, HotPasteConfig>;
+let configQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * «Прочитати → змінити → записати» — ОДНИМ місцем і по одному.
+ *
+ * Налаштування читаються ПЕРЕД `change`, тож коли файл зіпсований, дія з диском
+ * (перенести, видалити) не починається зовсім. Кинула вона сама — не пишеться
+ * нічого.
+ */
+function editConfigs(
+  paths: string[],
+  change: (configs: Configs) => void | Promise<void>,
+): Promise<void> {
+  const work = async () => {
+    const configs: Configs = {};
+    for (const path of paths)
+      configs[path] ??= await getFSService().readConfig(path);
+    const before = new Map(
+      Object.entries(configs).map(([path, c]) => [path, JSON.stringify(c)]),
+    );
+    await change(configs);
+    for (const [path, config] of Object.entries(configs)) {
+      if (JSON.stringify(config) !== before.get(path))
+        await getFSService().writeConfig(path, config);
+    }
+  };
+  const result = configQueue.then(work);
+  configQueue = result.catch(() => {});
+  return result;
+}
+
+/** Замінити ключ картки в порядку й записах. `null` — прибрати зовсім. */
+function rekeyCard(
+  config: HotPasteConfig,
+  oldKey: string,
+  newKey: string | null,
+): boolean {
+  if (config.tab?.order)
+    config.tab.order = config.tab.order.flatMap((key) =>
+      key === oldKey ? (newKey ?? []) : key,
+    );
+  const entry = config.cards?.[oldKey];
+  if (!config.cards || !entry) return false;
+  delete config.cards[oldKey];
+  if (newKey !== null) config.cards[newKey] = entry;
+  return true;
+}
+
+const SAVE_DELAY_MS = 500;
+const pendingSaves = new Map<
+  string,
+  { timer: ReturnType<typeof setTimeout>; save: () => Promise<unknown> }
+>();
+
+/** Відкладений запис на КОЖНУ вкладку свій: перехід на іншу його не підміняє. */
+function saveLater(key: string, save: () => Promise<unknown>): void {
+  clearTimeout(pendingSaves.get(key)?.timer);
+  const timer = setTimeout(() => {
+    pendingSaves.delete(key);
+    void save();
+  }, SAVE_DELAY_MS);
+  pendingSaves.set(key, { timer, save });
+}
+
+/** Записати відкладене зараз: далі список перечитають із диска або вікно сховають. */
+async function flushPendingSaves(): Promise<void> {
+  const waiting = [...pendingSaves.values()];
+  pendingSaves.clear();
+  for (const { timer } of waiting) clearTimeout(timer);
+  for (const { save } of waiting) await save();
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void flushPendingSaves();
+  });
+  window.addEventListener("pagehide", () => void flushPendingSaves());
+}
+
+/** Показати невдачу. Причину, яку людина може усунути, — її словами. */
+function report(action: string, err: unknown, fallback: string): void {
+  logService.log("error", action, err);
+  const explained =
+    err instanceof ConfigUnreadableError || err instanceof NameTakenError;
+  uiState.showToast(explained ? err.message : fallback);
+}
+
 // --- Implementations ---
 
 async function connectDirectory(): Promise<void> {
@@ -158,6 +261,7 @@ async function connectDefaultProject(): Promise<void> {
 async function refreshTabs(): Promise<void> {
   if (!getFSService().hasAccess()) return;
 
+  await flushPendingSaves();
   logService.info("fsState", "Refreshing tabs from disk...");
   const oldActivePath = fsState.activeTab?.path;
   const oldActiveIndex = uiState.activeTabIndex;
@@ -171,6 +275,18 @@ async function refreshTabs(): Promise<void> {
   for (const tab of loadedTabs) {
     await reconcileTabMetadata(tab);
     autoAssignHotkeys(tab);
+  }
+  if (!loadedTabs.some((tab) => tab.path === "__root__")) {
+    // Коренева вкладка без файлів не показується, а порядок решти — у ній.
+    await getFSService()
+      .readConfig("__root__")
+      .catch((err) =>
+        report(
+          "Root config is unreadable",
+          err,
+          "Помилка читання налаштувань!",
+        ),
+      );
   }
 
   tabs = loadedTabs;
@@ -202,166 +318,169 @@ async function refreshTabs(): Promise<void> {
 
 async function reconcileTabMetadata(tab: Tab): Promise<void> {
   try {
-    const config = await getFSService().readConfig(tab.path);
+    await editConfigs([tab.path], (configs) =>
+      applyConfig(tab, configs[tab.path]),
+    );
+  } catch (err) {
+    report(
+      "Metadata reconciliation failed",
+      err,
+      "Помилка читання налаштувань вкладки!",
+    );
+  }
+}
 
-    const getCardKey = (c: Card) =>
-      c.subfolder ? `${c.subfolder}/${c.fileName}` : c.fileName;
+function applyConfig(tab: Tab, config: HotPasteConfig): void {
+  if (config.cards && Object.keys(config.cards).length > 0) {
+    const diskFileKeys = new Set(tab.cards.map(getCardKey));
+    const configKeys = Object.keys(config.cards);
+    const orphanedKeys = configKeys.filter((k) => !diskFileKeys.has(k));
 
-    if (config.cards && Object.keys(config.cards).length > 0) {
-      const diskFileKeys = new Set(tab.cards.map(getCardKey));
-      const configKeys = Object.keys(config.cards);
-      const orphanedKeys = configKeys.filter((k) => !diskFileKeys.has(k));
+    if (orphanedKeys.length > 0) {
+      const unrecognizedCards = tab.cards.filter(
+        (c) => !config.cards![getCardKey(c)],
+      );
+      for (const orphanKey of orphanedKeys) {
+        const orphanConfig = config.cards[orphanKey];
+        if (!orphanConfig.fingerprint) continue;
 
-      if (orphanedKeys.length > 0) {
-        const unrecognizedCards = tab.cards.filter(
-          (c) => !config.cards![getCardKey(c)],
+        let match = unrecognizedCards.find(
+          (c) =>
+            c.size === orphanConfig.fingerprint?.size &&
+            c.lastModified === orphanConfig.fingerprint?.lastModified,
         );
-        let modified = false;
 
-        for (const orphanKey of orphanedKeys) {
-          const orphanConfig = config.cards[orphanKey];
-          if (!orphanConfig.fingerprint) continue;
-
-          let match = unrecognizedCards.find(
-            (c) =>
-              c.size === orphanConfig.fingerprint?.size &&
-              c.lastModified === orphanConfig.fingerprint?.lastModified,
+        if (!match) {
+          match = unrecognizedCards.find(
+            (c) => c.lastModified === orphanConfig.fingerprint?.lastModified,
           );
-
-          if (!match) {
-            match = unrecognizedCards.find(
-              (c) => c.lastModified === orphanConfig.fingerprint?.lastModified,
-            );
-          }
-
-          if (match) {
-            const newKey = getCardKey(match);
-            config.cards[newKey] = { ...orphanConfig };
-            delete config.cards[orphanKey];
-
-            match.displayName = orphanConfig.displayName || null;
-            match.icon = orphanConfig.icon || null;
-            match.color = orphanConfig.color || null;
-            match.borderColor = orphanConfig.borderColor || null;
-            match.strikethrough = orphanConfig.strikethrough || [];
-            match.name = match.displayName || match.fileName;
-            match.hotkey = orphanConfig.hotkey || "";
-
-            modified = true;
-            unrecognizedCards.splice(unrecognizedCards.indexOf(match), 1);
-          } else {
-            const ghostCard: Card = {
-              id:
-                tab.path === "__root__"
-                  ? orphanKey
-                  : `${tab.path}/${orphanKey}`,
-              name:
-                orphanConfig.displayName ||
-                orphanKey.split("/").pop() ||
-                orphanKey,
-              displayName: orphanConfig.displayName || null,
-              fileName: orphanKey.split("/").pop() || orphanKey,
-              filePath:
-                tab.path === "__root__"
-                  ? orphanKey
-                  : `${tab.path}/${orphanKey}`,
-              content: "ФАЙЛ НЕ ЗНАЙДЕНО",
-              extension: orphanKey.split(".").pop() || "txt",
-              hotkey: orphanConfig.hotkey || "",
-              icon: orphanConfig.icon || "AlertTriangle",
-              color: orphanConfig.color || null,
-              borderColor: orphanConfig.borderColor || "#ff4b4b",
-              strikethrough: orphanConfig.strikethrough || [],
-              subfolder: orphanKey.includes("/")
-                ? orphanKey.split("/").slice(0, -1).join("/")
-                : null,
-              size: 0,
-              lastModified: 0,
-              isMissing: true,
-            };
-            tab.cards.push(ghostCard);
-          }
         }
 
-        if (modified) {
-          await getFSService().writeConfig(tab.path, config);
+        if (match) {
+          const newKey = getCardKey(match);
+          config.cards[newKey] = { ...orphanConfig };
+          delete config.cards[orphanKey];
+
+          match.displayName = orphanConfig.displayName || null;
+          match.icon = orphanConfig.icon || null;
+          match.color = orphanConfig.color || null;
+          match.borderColor = orphanConfig.borderColor || null;
+          match.strikethrough = orphanConfig.strikethrough || [];
+          match.name = match.displayName || match.fileName;
+          match.hotkey = orphanConfig.hotkey || "";
+          match.isCustomHotkey = orphanConfig.hotkey !== undefined;
+
+          unrecognizedCards.splice(unrecognizedCards.indexOf(match), 1);
+        } else {
+          const ghostCard: Card = {
+            id:
+              tab.path === "__root__" ? orphanKey : `${tab.path}/${orphanKey}`,
+            name:
+              orphanConfig.displayName ||
+              orphanKey.split("/").pop() ||
+              orphanKey,
+            displayName: orphanConfig.displayName || null,
+            fileName: orphanKey.split("/").pop() || orphanKey,
+            filePath:
+              tab.path === "__root__" ? orphanKey : `${tab.path}/${orphanKey}`,
+            content: "ФАЙЛ НЕ ЗНАЙДЕНО",
+            extension: orphanKey.split(".").pop() || "txt",
+            hotkey: orphanConfig.hotkey || "",
+            icon: orphanConfig.icon || "AlertTriangle",
+            color: orphanConfig.color || null,
+            borderColor: orphanConfig.borderColor || "#ff4b4b",
+            strikethrough: orphanConfig.strikethrough || [],
+            subfolder: orphanKey.includes("/")
+              ? orphanKey.split("/").slice(0, -1).join("/")
+              : null,
+            size: 0,
+            lastModified: 0,
+            isMissing: true,
+          };
+          tab.cards.push(ghostCard);
         }
       }
     }
-
-    // Restore tab metadata
-    if (config.tab) {
-      tab.displayName = config.tab.displayName || null;
-      tab.icon = config.tab.icon || null;
-      tab.color = config.tab.color || null;
-      tab.type = (config.tab.type as TabType) || "snippets";
-      tab.assignments = config.tab.assignments || {};
-      tab.keyboardLayout = config.tab.keyboardLayout;
-      tab.name =
-        tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
-    }
-
-    const orderArr = config.tab?.order || [];
-    tab.cards.sort((a, b) => {
-      const indexA = orderArr.indexOf(a.fileName);
-      const indexB = orderArr.indexOf(b.fileName);
-      if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-      if (indexA !== -1) return -1;
-      if (indexB !== -1) return 1;
-      return a.fileName.localeCompare(b.fileName);
-    });
-  } catch (err) {
-    logService.log("error", "Metadata reconciliation failed", err);
   }
+
+  // Restore tab metadata
+  if (config.tab) {
+    tab.displayName = config.tab.displayName || null;
+    tab.icon = config.tab.icon || null;
+    tab.color = config.tab.color || null;
+    tab.type = (config.tab.type as TabType) || "snippets";
+    tab.assignments = config.tab.assignments || {};
+    tab.keyboardLayout = config.tab.keyboardLayout;
+    tab.name =
+      tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
+  }
+
+  const orderArr = config.tab?.order || [];
+  // Старі файли порядку мали саме імʼя, без підпапки.
+  const placeOf = (card: Card) => {
+    const at = orderArr.indexOf(getCardKey(card));
+    return at !== -1 ? at : orderArr.indexOf(card.fileName);
+  };
+  tab.cards.sort((a, b) => {
+    const indexA = placeOf(a);
+    const indexB = placeOf(b);
+    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+    if (indexA !== -1) return -1;
+    if (indexB !== -1) return 1;
+    return a.fileName.localeCompare(b.fileName);
+  });
 }
 
-async function saveCurrentTabConfig() {
+async function saveCurrentTabConfig(): Promise<boolean> {
   const tab = fsState.activeTab;
-  if (!tab) return;
+  return tab ? saveTabConfig(tab) : false;
+}
 
+/** `false` — не записано, і людині про це вже сказано. */
+async function saveTabConfig(tab: Tab): Promise<boolean> {
   try {
-    let existingConfig = await getFSService().readConfig(tab.path);
-    if (!existingConfig.cards) existingConfig.cards = {};
-    if (!existingConfig.tab) existingConfig.tab = {};
+    await editConfigs([tab.path], (configs) => {
+      const config = configs[tab.path];
+      config.cards ??= {};
+      config.tab ??= {};
 
-    // Use consistent keys: subfolder/filename
-    const getCardKey = (c: Card) =>
-      c.subfolder ? `${c.subfolder}/${c.fileName}` : c.fileName;
+      const real = tab.cards.filter((card) => !card.isNewMock);
+      config.tab.order = real.map(getCardKey);
 
-    existingConfig.tab.order = tab.cards.map(getCardKey);
+      for (const card of real) {
+        // Файлу немає: запис про нього — єдине, за чим його впізнають, коли
+        // він повернеться чи знайдеться під іншим іменем.
+        if (card.isMissing) continue;
 
-    for (const card of tab.cards) {
-      const key = getCardKey(card);
-      if (!existingConfig.cards[key]) {
-        existingConfig.cards[key] = {};
+        const cInfo = (config.cards[getCardKey(card)] ??= {});
+        if (card.displayName) cInfo.displayName = card.displayName;
+        else delete cInfo.displayName;
+        if (card.isCustomHotkey) cInfo.hotkey = card.hotkey;
+        else delete cInfo.hotkey;
+        if (card.icon) cInfo.icon = card.icon;
+        else delete cInfo.icon;
+        if (card.color) cInfo.color = card.color;
+        else delete cInfo.color;
+        if (card.borderColor) cInfo.borderColor = card.borderColor;
+        else delete cInfo.borderColor;
+        cInfo.fingerprint = {
+          size: card.size,
+          lastModified: card.lastModified,
+        };
+        if (card.strikethrough?.length > 0)
+          cInfo.strikethrough = [...card.strikethrough];
+        else delete cInfo.strikethrough;
       }
-      const cInfo = existingConfig.cards[key];
-      if (card.displayName) cInfo.displayName = card.displayName;
-      else delete cInfo.displayName;
-      if (card.isCustomHotkey) cInfo.hotkey = card.hotkey;
-      else delete cInfo.hotkey;
-      if (card.icon) cInfo.icon = card.icon;
-      else delete cInfo.icon;
-      if (card.color) cInfo.color = card.color;
-      else delete cInfo.color;
-      if (card.borderColor) cInfo.borderColor = card.borderColor;
-      else delete cInfo.borderColor;
-      cInfo.fingerprint = { size: card.size, lastModified: card.lastModified };
-      if (card.strikethrough?.length > 0)
-        cInfo.strikethrough = [...card.strikethrough];
-      else delete cInfo.strikethrough;
-      if (Object.keys(cInfo).length === 0) delete existingConfig.cards[key];
-    }
-
-    await getFSService().writeConfig(tab.path, existingConfig);
+    });
+    return true;
   } catch (err) {
-    logService.log("error", "Failed to save tab config", err);
+    report("Failed to save tab config", err, "Налаштування не збережено!");
+    return false;
   }
 }
 
-function debouncedSaveTabConfig() {
-  if (configSaveTimeout) clearTimeout(configSaveTimeout);
-  configSaveTimeout = setTimeout(() => saveCurrentTabConfig(), 500);
+function debouncedSaveTabConfig(tab: Tab): void {
+  saveLater(`tab:${tab.path}`, () => saveTabConfig(tab));
 }
 
 async function saveCard(card: Card, newContent: string): Promise<void> {
@@ -439,10 +558,10 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
 
     // CRITICAL: Save metadata to _hotpaste.json BEFORE refreshing tabs,
     // otherwise refreshTabs will wipe out the displayName we just set.
-    await saveCurrentTabConfig();
+    const saved = await saveCurrentTabConfig();
 
     if (isNewCard) await refreshTabs();
-    uiState.showToast(`Збережено: ${card.name}`);
+    if (saved) uiState.showToast(`Збережено: ${card.name}`);
   } catch (err: any) {
     logService.log("error", "Failed to save card", err);
     const errorMsg = err?.message || String(err);
@@ -460,28 +579,7 @@ async function deleteCard(card: Card): Promise<void> {
     title: "Видалення сніпета",
     message: `Ви впевнені, що хочете видалити "${card.name}"?`,
     total: 1,
-    onConfirm: async () => {
-      try {
-        await getFSService().deleteFile(card.filePath);
-
-        const config = await getFSService().readConfig(tab.path);
-        const key = card.subfolder
-          ? `${card.subfolder}/${card.fileName}`
-          : card.fileName;
-
-        if (config.cards && config.cards[key]) {
-          delete config.cards[key];
-          if (config.tab?.order)
-            config.tab.order = config.tab.order.filter((n) => n !== key);
-          await getFSService().writeConfig(tab.path, config);
-        }
-        await refreshTabs();
-        uiState.showToast(`Видалено: ${card.name}`);
-      } catch (err) {
-        logService.log("error", "Failed to delete card", err);
-        uiState.showToast("Помилка видалення!");
-      }
-    },
+    onConfirm: () => removeCards(tab, [card]),
   });
 }
 
@@ -489,48 +587,69 @@ async function deleteCardsBatch(cards: Card[]): Promise<void> {
   const tab = fsState.activeTab;
   if (!tab || cards.length === 0) return;
 
+  const fate = getFSService().hasTrash
+    ? "Файли підуть у кошик."
+    : "Цю дію неможливо скасувати.";
   uiState.openActionConfirmation({
     title: "Масове видалення",
-    message: `Ви впевнені, що хочете видалити ${cards.length} сніпетів? Цю дію неможливо скасувати.`,
+    message: `Ви впевнені, що хочете видалити ${cards.length} сніпетів? ${fate}`,
     total: 1,
     onConfirm: async () => {
-      try {
-        const config = await getFSService().readConfig(tab.path);
-        let configChanged = false;
-
-        for (const card of cards) {
-          try {
-            await getFSService().deleteFile(card.filePath);
-            const key = card.subfolder
-              ? `${card.subfolder}/${card.fileName}`
-              : card.fileName;
-            if (config.cards && config.cards[key]) {
-              delete config.cards[key];
-              if (config.tab?.order)
-                config.tab.order = config.tab.order.filter((n) => n !== key);
-              configChanged = true;
-            }
-          } catch (fileErr) {
-            logService.log(
-              "error",
-              `Failed to delete file ${card.filePath}`,
-              fileErr,
-            );
-          }
-        }
-
-        if (configChanged) {
-          await getFSService().writeConfig(tab.path, config);
-        }
-
-        await refreshTabs();
-        uiState.clearSelection();
-        uiState.showToast(`Видалено ${cards.length} сніпетів`);
-      } catch (err) {
-        logService.log("error", "Failed to batch delete cards", err);
-        uiState.showToast("Помилка масового видалення!");
-      }
+      await removeCards(tab, cards);
+      uiState.clearSelection();
     },
+  });
+}
+
+async function removeCards(
+  tab: Tab,
+  cards: Card[],
+  permanent = false,
+): Promise<void> {
+  const noTrash: Card[] = [];
+  let removed = 0;
+  try {
+    await flushPendingSaves();
+    await editConfigs([tab.path], async (configs) => {
+      for (const card of cards) {
+        try {
+          await getFSService().deleteFile(card.filePath, permanent);
+          rekeyCard(configs[tab.path], getCardKey(card), null);
+          removed++;
+        } catch (err) {
+          if (err instanceof NoTrashError) noTrash.push(card);
+          else
+            logService.log("error", `Failed to delete ${card.filePath}`, err);
+        }
+      }
+    });
+    await refreshTabs();
+
+    if (noTrash.length > 0) {
+      askPermanent(`${noTrash.length} сніпетів`, () =>
+        removeCards(tab, noTrash, true),
+      );
+    } else if (removed < cards.length) {
+      uiState.showToast(`Видалено ${removed} з ${cards.length}`);
+    } else {
+      uiState.showToast(
+        cards.length === 1
+          ? `Видалено: ${cards[0].name}`
+          : `Видалено ${removed} сніпетів`,
+      );
+    }
+  } catch (err) {
+    report("Failed to delete cards", err, "Помилка видалення!");
+  }
+}
+
+/** Кошика для цього диска немає — назавжди видаляємо лише після окремої згоди. */
+function askPermanent(what: string, onConfirm: () => void): void {
+  uiState.openActionConfirmation({
+    title: "Кошика немає",
+    message: `Для цього диска немає кошика. Видалити ${what} назавжди?`,
+    total: 1,
+    onConfirm,
   });
 }
 
@@ -539,33 +658,23 @@ async function duplicateCard(card: Card): Promise<void> {
   if (!tab) return;
 
   try {
-    const ext = card.extension;
-    const nameWithoutExt = card.fileName.slice(0, -ext.length);
-    const newFileName = `${nameWithoutExt}_copy${ext}`;
-
-    // Copy physical file (including directory if nested)
-    const parentDir = card.filePath.split("/").slice(0, -1).join("/");
-    const newFilePath = `${parentDir}/${newFileName}`;
-
-    await getFSService().copyFile(card.filePath, newFileName); // copyFile adds parentDir automatically in service
-
-    const config = await getFSService().readConfig(tab.path);
-    const oldKey = card.subfolder
-      ? `${card.subfolder}/${card.fileName}`
-      : card.fileName;
-    const newKey = card.subfolder
-      ? `${card.subfolder}/${newFileName}`
-      : newFileName;
-
-    if (config.cards && config.cards[oldKey]) {
-      config.cards[newKey] = JSON.parse(JSON.stringify(config.cards[oldKey]));
-      await getFSService().writeConfig(tab.path, config);
-    }
+    await flushPendingSaves();
+    await editConfigs([tab.path], async (configs) => {
+      const ext = card.extension;
+      const nameWithoutExt = card.fileName.slice(0, -ext.length);
+      const fileName = await getFSService().copyFile(
+        card.filePath,
+        `${nameWithoutExt}_copy${ext}`,
+      );
+      const { cards } = configs[tab.path];
+      const original = cards?.[getCardKey(card)];
+      if (cards && original)
+        cards[getCardKey({ ...card, fileName })] = structuredClone(original);
+    });
     await refreshTabs();
     uiState.showToast(`Дубльовано: ${card.name}`);
   } catch (err) {
-    logService.log("error", "Failed to duplicate card", err);
-    uiState.showToast("Помилка дублювання!");
+    report("Failed to duplicate card", err, "Помилка дублювання!");
   }
 }
 
@@ -574,36 +683,22 @@ async function moveCardToTab(card: Card, targetTabPath: string): Promise<void> {
   if (!sourceTab || sourceTab.path === targetTabPath) return;
 
   try {
-    // 1. Move the physical file
-    await getFSService().moveFile(card.filePath, targetTabPath);
-
-    // 2. Transfer metadata from source to target
-    const sourceConfig = await getFSService().readConfig(sourceTab.path);
-    const targetConfig = await getFSService().readConfig(targetTabPath);
-    const sourceKey = card.subfolder
-      ? `${card.subfolder}/${card.fileName}`
-      : card.fileName;
-    const targetKey = card.fileName; // Moves to root of target tab
-
-    if (sourceConfig.cards && sourceConfig.cards[sourceKey]) {
-      if (!targetConfig.cards) targetConfig.cards = {};
-      targetConfig.cards[targetKey] = { ...sourceConfig.cards[sourceKey] };
-      delete sourceConfig.cards[sourceKey];
-
-      if (sourceConfig.tab?.order)
-        sourceConfig.tab.order = sourceConfig.tab.order.filter(
-          (n: string) => n !== sourceKey,
-        );
-
-      await getFSService().writeConfig(sourceTab.path, sourceConfig);
-      await getFSService().writeConfig(targetTabPath, targetConfig);
-    }
-
+    await flushPendingSaves();
+    await editConfigs([sourceTab.path, targetTabPath], async (configs) => {
+      // Лягає в корінь цільової вкладки, можливо під іншим іменем.
+      const newKey = await getFSService().moveFile(
+        card.filePath,
+        targetTabPath,
+      );
+      const key = getCardKey(card);
+      const entry = configs[sourceTab.path].cards?.[key];
+      if (entry) (configs[targetTabPath].cards ??= {})[newKey] = { ...entry };
+      rekeyCard(configs[sourceTab.path], key, null);
+    });
     await refreshTabs();
     uiState.showToast(`Переміщено у вкладку "${targetTabPath}"`);
   } catch (err) {
-    logService.log("error", "Failed to move card to tab", err);
-    uiState.showToast("Помилка переміщення!");
+    report("Failed to move card to tab", err, "Помилка переміщення!");
   }
 }
 
@@ -615,42 +710,17 @@ async function moveCardToFolder(
   if (!tab || card.subfolder === targetSubfolder) return;
 
   try {
-    // 1. Determine new path
-    let newFilePath =
-      targetSubfolder === null
-        ? tab.path === "__root__"
-          ? card.fileName
-          : `${tab.path}/${card.fileName}`
-        : tab.path === "__root__"
-          ? `${targetSubfolder}/${card.fileName}`
-          : `${tab.path}/${targetSubfolder}/${card.fileName}`;
-
-    // 2. Physical move
-    // Note: fs.rename in Tauri handles local moves efficiently
-    await getFSService().renameFile(card.filePath, newFilePath);
-
-    // 3. Update metadata keys
-    const config = await getFSService().readConfig(tab.path);
-    const oldKey = card.subfolder
-      ? `${card.subfolder}/${card.fileName}`
-      : card.fileName;
-    const newKey = targetSubfolder
-      ? `${targetSubfolder}/${card.fileName}`
-      : card.fileName;
-
-    if (config.cards && config.cards[oldKey]) {
-      const metadata = { ...config.cards[oldKey] };
-      delete config.cards[oldKey];
-      config.cards[newKey] = metadata;
-
-      if (config.tab?.order) {
-        config.tab.order = config.tab.order.map((n: string) =>
-          n === oldKey ? newKey : n,
-        );
-      }
-      await getFSService().writeConfig(tab.path, config);
-    }
-
+    await flushPendingSaves();
+    await editConfigs([tab.path], async (configs) => {
+      const target = folderPath(tab, targetSubfolder);
+      if (targetSubfolder) await getFSService().createDirectory(target);
+      const fileName = await getFSService().moveFile(card.filePath, target);
+      rekeyCard(
+        configs[tab.path],
+        getCardKey(card),
+        getCardKey({ subfolder: targetSubfolder, fileName }),
+      );
+    });
     await refreshTabs();
     uiState.showToast(
       targetSubfolder
@@ -658,8 +728,11 @@ async function moveCardToFolder(
         : `Переміщено в корінь`,
     );
   } catch (err) {
-    logService.log("error", "Failed to move card to folder", err);
-    uiState.showToast("Помилка переміщення у папку!");
+    report(
+      "Failed to move card to folder",
+      err,
+      "Помилка переміщення у папку!",
+    );
   }
 }
 
@@ -676,7 +749,7 @@ function moveCard(fromIndex: number, toIndex: number): void {
   const cardToMove = tab.cards[fromIndex];
   tab.cards.splice(fromIndex, 1);
   tab.cards.splice(toIndex, 0, cardToMove);
-  debouncedSaveTabConfig();
+  debouncedSaveTabConfig(tab);
 }
 
 function moveCardRelative(card: Card, delta: number): void {
@@ -700,31 +773,19 @@ async function renamePhysicalFile(
   if (!tab) return;
 
   try {
-    const oldFileName = card.fileName;
-    await getFSService().renameFile(card.filePath, newFileName);
-
-    const config = await getFSService().readConfig(tab.path);
-    const oldKey = card.subfolder
-      ? `${card.subfolder}/${oldFileName}`
-      : oldFileName;
-    const newKey = card.subfolder
-      ? `${card.subfolder}/${newFileName}`
-      : newFileName;
-
-    if (config.cards && config.cards[oldKey]) {
-      config.cards[newKey] = { ...config.cards[oldKey] };
-      delete config.cards[oldKey];
-      if (config.tab?.order)
-        config.tab.order = config.tab.order.map((n) =>
-          n === oldKey ? newKey : n,
-        );
-      await getFSService().writeConfig(tab.path, config);
-    }
+    await flushPendingSaves();
+    await editConfigs([tab.path], async (configs) => {
+      await getFSService().renameFile(card.filePath, newFileName);
+      rekeyCard(
+        configs[tab.path],
+        getCardKey(card),
+        getCardKey({ ...card, fileName: newFileName }),
+      );
+    });
     await refreshTabs();
     uiState.showToast(`Файл перейменовано на ${newFileName}`);
   } catch (err) {
-    logService.log("error", "Failed to rename file", err);
-    uiState.showToast("Помилка перейменування файлу!");
+    report("Failed to rename file", err, "Помилка перейменування файлу!");
   }
 }
 
@@ -733,19 +794,16 @@ async function createNewTab(
   type: TabType = "snippets",
 ): Promise<void> {
   try {
+    if (await getFSService().exists(name)) throw new NameTakenError(name);
     await getFSService().createDirectory(name);
-
-    // Initialize config with the correct type
-    const config = await getFSService().readConfig(name);
-    if (!config.tab) config.tab = {};
-    config.tab.type = type;
-    await getFSService().writeConfig(name, config);
+    await editConfigs([name], (configs) => {
+      (configs[name].tab ??= {}).type = type;
+    });
 
     await refreshTabs();
     uiState.showToast(`Вкладку "${name}" створно (${type})`);
   } catch (err) {
-    logService.log("error", "Failed to create tab", err);
-    uiState.showToast("Помилка створення вкладки!");
+    report("Failed to create tab", err, "Помилка створення вкладки!");
   }
 }
 
@@ -759,47 +817,48 @@ async function deleteTab(tab: Tab): Promise<void> {
     title: "Видалення вкладки",
     message: `Ви впевнені, що хочете видалити вкладку "${tab.name}" з усіма файлами?`,
     total: 2, // Double confirmation for tabs for safety
-    onConfirm: async () => {
-      try {
-        await getFSService().deleteDirectory(tab.path);
-        const rootConfig = await getFSService().readConfig("__root__");
-        if (rootConfig.tab?.tabOrder) {
-          rootConfig.tab.tabOrder = rootConfig.tab.tabOrder.filter(
-            (p) => p !== tab.path,
-          );
-          if (rootConfig.tabs) delete rootConfig.tabs[tab.path];
-          await getFSService().writeConfig("__root__", rootConfig);
-        }
-        await refreshTabs();
-        uiState.showToast(`Вкладку "${tab.name}" видалено`);
-      } catch (err) {
-        logService.log("error", "Failed to delete tab", err);
-        uiState.showToast("Помилка видалення вкладки!");
-      }
-    },
+    onConfirm: () => removeTab(tab),
   });
+}
+
+async function removeTab(tab: Tab, permanent = false): Promise<void> {
+  try {
+    await flushPendingSaves();
+    await editConfigs(["__root__"], async ({ __root__: root }) => {
+      await getFSService().deleteDirectory(tab.path, permanent);
+      if (root.tab?.tabOrder)
+        root.tab.tabOrder = root.tab.tabOrder.filter((p) => p !== tab.path);
+      if (root.tabs) delete root.tabs[tab.path];
+    });
+    await refreshTabs();
+    uiState.showToast(`Вкладку "${tab.name}" видалено`);
+  } catch (err) {
+    if (err instanceof NoTrashError)
+      askPermanent(`вкладку "${tab.name}"`, () => removeTab(tab, true));
+    else report("Failed to delete tab", err, "Помилка видалення вкладки!");
+  }
 }
 
 async function renamePhysicalTab(tab: Tab, newDirName: string): Promise<void> {
   if (!newDirName || newDirName === tab.path || tab.path === "__root__") return;
   try {
     const oldPath = tab.path;
-    await getFSService().renameDirectory(oldPath, newDirName);
-    const rootConfig = await getFSService().readConfig("__root__");
-    if (rootConfig.tab?.tabOrder)
-      rootConfig.tab.tabOrder = rootConfig.tab.tabOrder.map((p) =>
-        p === oldPath ? newDirName : p,
-      );
-    if (rootConfig.tabs && rootConfig.tabs[oldPath]) {
-      rootConfig.tabs[newDirName] = { ...rootConfig.tabs[oldPath] };
-      delete rootConfig.tabs[oldPath];
-    }
-    await getFSService().writeConfig("__root__", rootConfig);
+    await flushPendingSaves();
+    await editConfigs(["__root__"], async ({ __root__: root }) => {
+      await getFSService().renameDirectory(oldPath, newDirName);
+      if (root.tab?.tabOrder)
+        root.tab.tabOrder = root.tab.tabOrder.map((p) =>
+          p === oldPath ? newDirName : p,
+        );
+      if (root.tabs?.[oldPath]) {
+        root.tabs[newDirName] = root.tabs[oldPath];
+        delete root.tabs[oldPath];
+      }
+    });
     await refreshTabs();
     uiState.showToast(`Вкладку перейменовано на ${newDirName}`);
   } catch (err) {
-    logService.log("error", "Failed to rename tab directory", err);
-    uiState.showToast("Помилка перейменування папки!");
+    report("Failed to rename tab", err, "Помилка перейменування папки!");
   }
 }
 
@@ -810,44 +869,22 @@ async function updateTabSettings(
   Object.assign(tab, settings);
   if (settings.displayName === "") tab.displayName = null;
   tab.name = tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
+  const { displayName, icon, color, type, assignments, keyboardLayout } = tab;
+  const own = { displayName, icon, color, type, assignments, keyboardLayout };
   try {
-    const rootConfig = await getFSService().readConfig("__root__");
-    if (tab.path === "__root__") {
-      if (!rootConfig.tab) rootConfig.tab = {};
-      rootConfig.tab.displayName = tab.displayName;
-      rootConfig.tab.icon = tab.icon;
-      rootConfig.tab.color = tab.color;
-      rootConfig.tab.type = tab.type;
-      rootConfig.tab.assignments = tab.assignments;
-      rootConfig.tab.keyboardLayout = tab.keyboardLayout;
-    } else {
-      if (!rootConfig.tabs) rootConfig.tabs = {};
-      if (!rootConfig.tabs[tab.path]) rootConfig.tabs[tab.path] = {};
-      const tMeta = rootConfig.tabs[tab.path];
-      tMeta.displayName = tab.displayName;
-      tMeta.icon = tab.icon;
-      tMeta.color = tab.color;
-      tMeta.type = tab.type;
-      tMeta.assignments = tab.assignments;
-      tMeta.keyboardLayout = tab.keyboardLayout;
-      if (Object.keys(tMeta).length === 0) delete rootConfig.tabs[tab.path];
-    }
-    await getFSService().writeConfig("__root__", rootConfig);
-
-    // Also write to the tab's local config for portability
-    const localConfig = await getFSService().readConfig(tab.path);
-    if (!localConfig.tab) localConfig.tab = {};
-    localConfig.tab.displayName = tab.displayName;
-    localConfig.tab.icon = tab.icon;
-    localConfig.tab.color = tab.color;
-    localConfig.tab.type = tab.type;
-    localConfig.tab.assignments = tab.assignments;
-    localConfig.tab.keyboardLayout = tab.keyboardLayout;
-    await getFSService().writeConfig(tab.path, localConfig);
+    await editConfigs(["__root__", tab.path], (configs) => {
+      // У корені — перелік вкладок, а в самій теці — те саме, щоб її можна було
+      // перенести на інший комп'ютер.
+      if (tab.path !== "__root__") {
+        const listed = (configs.__root__.tabs ??= {});
+        listed[tab.path] = { ...listed[tab.path], ...own };
+      }
+      configs[tab.path].tab = { ...configs[tab.path].tab, ...own };
+    });
 
     uiState.showToast(`Налаштування вкладки збережено`);
   } catch (err) {
-    logService.log("error", "Failed to save tab settings", err);
+    report("Failed to save tab settings", err, "Налаштування не збережено!");
   }
 }
 
@@ -897,42 +934,41 @@ async function updateTabAssignment(
 
 async function duplicateTab(tab: Tab): Promise<void> {
   if (tab.path === "__root__") return;
+  const fs = getFSService();
+  let created: string | null = null;
   try {
-    const newPath = `${tab.path}_copy`;
-    await getFSService().createDirectory(newPath);
-    for (const card of tab.cards)
-      await getFSService().copyFile(
-        card.filePath,
-        `${newPath}/${card.fileName}`,
-      );
-    const config = await getFSService().readConfig(tab.path);
-    await getFSService().writeConfig(newPath, config);
+    await flushPendingSaves();
+    const config = await fs.readConfig(tab.path);
+    const newPath = await freeName(fs, "__root__", `${tab.path}_copy`);
+    await fs.createDirectory(newPath);
+    created = newPath;
+
+    for (const card of tab.cards) {
+      if (card.isMissing || card.isNewMock) continue;
+      const target = folderPath({ ...tab, path: newPath }, card.subfolder);
+      if (card.subfolder) await fs.createDirectory(target);
+      await fs.copyFile(card.filePath, card.fileName, target);
+    }
+    await fs.writeConfig(newPath, config);
     await refreshTabs();
     uiState.showToast(`Вкладку дубльовано: ${newPath}`);
   } catch (err) {
-    logService.log("error", "Failed to duplicate tab", err);
-    uiState.showToast("Помилка дублювання вкладки!");
+    // Напівпорожня копія гірша за жодної. Прибираємо лише створене щойно тут.
+    if (created) await fs.deleteDirectory(created, true).catch(() => {});
+    report("Failed to duplicate tab", err, "Помилка дублювання вкладки!");
   }
 }
-
-let tabOrderSaveTimeout: ReturnType<typeof setTimeout> | null = null;
 
 async function saveTabOrder() {
   try {
-    const rootConfig = await getFSService().readConfig("__root__");
-    if (!rootConfig.tab) rootConfig.tab = {};
-    rootConfig.tab.tabOrder = tabs
-      .filter((t) => t.path !== "__root__")
-      .map((t) => t.path);
-    await getFSService().writeConfig("__root__", rootConfig);
+    await editConfigs(["__root__"], ({ __root__: root }) => {
+      (root.tab ??= {}).tabOrder = tabs
+        .filter((t) => t.path !== "__root__")
+        .map((t) => t.path);
+    });
   } catch (err) {
-    logService.log("error", "Failed to save tab order", err);
+    report("Failed to save tab order", err, "Порядок вкладок не збережено!");
   }
-}
-
-function debouncedSaveTabOrder() {
-  if (tabOrderSaveTimeout) clearTimeout(tabOrderSaveTimeout);
-  tabOrderSaveTimeout = setTimeout(() => saveTabOrder(), 500);
 }
 
 async function moveTab(fromIndex: number, toIndex: number): Promise<void> {
@@ -946,7 +982,7 @@ async function moveTab(fromIndex: number, toIndex: number): Promise<void> {
   const movedTab = tabs[fromIndex];
   tabs.splice(fromIndex, 1);
   tabs.splice(toIndex, 0, movedTab);
-  debouncedSaveTabOrder();
+  saveLater("tabOrder", saveTabOrder);
 }
 
 function toggleStrikethrough(card: Card, lineIndex: number): void {
@@ -957,7 +993,7 @@ function toggleStrikethrough(card: Card, lineIndex: number): void {
   } else {
     card.strikethrough.splice(sIdx, 1);
   }
-  debouncedSaveTabConfig();
+  if (fsState.activeTab) debouncedSaveTabConfig(fsState.activeTab);
 }
 
 function startNewCardCreation(subfolder: string | null = null): void {
@@ -1007,49 +1043,38 @@ function startNewCardCreation(subfolder: string | null = null): void {
 }
 
 async function removeOrphanedConfig(card: Card): Promise<void> {
-  try {
-    const parts = card.filePath.split("/");
-    parts.pop();
-    const tabPath = parts.join("/") || "__root__";
-    const config = await getFSService().readConfig(tabPath);
-    if (config.cards && config.cards[card.fileName]) {
-      delete config.cards[card.fileName];
-      if (config.tab?.order)
-        config.tab.order = config.tab.order.filter(
-          (n: string) => n !== card.fileName,
-        );
-      await getFSService().writeConfig(tabPath, config);
-    }
-    await refreshTabs();
-    uiState.showToast("Видалено з конфігурації");
-  } catch (err) {
-    logService.log("error", "Failed to remove orphaned config", err);
-  }
+  await changeOrphan(card, null, "Видалено з конфігурації");
 }
 
 async function linkFileManually(
   ghostCard: Card,
-  realFileName: string,
+  realCard: Card,
 ): Promise<void> {
+  await changeOrphan(ghostCard, getCardKey(realCard), "Зв'язок відновлено");
+}
+
+/** Прибрати запис про зниклий файл або віддати його наявному. */
+async function changeOrphan(
+  ghost: Card,
+  newKey: string | null,
+  done: string,
+): Promise<void> {
+  const tab = fsState.activeTab;
+  if (!tab) return;
   try {
-    const parts = ghostCard.filePath.split("/");
-    parts.pop();
-    const tabPath = parts.join("/") || "__root__";
-    const config = await getFSService().readConfig(tabPath);
-    if (config.cards && config.cards[ghostCard.fileName]) {
-      const metadata = { ...config.cards[ghostCard.fileName] };
-      delete config.cards[ghostCard.fileName];
-      config.cards[realFileName] = metadata;
-      if (config.tab?.order)
-        config.tab.order = config.tab.order.map((n: string) =>
-          n === ghostCard.fileName ? realFileName : n,
-        );
-      await getFSService().writeConfig(tabPath, config);
-    }
+    await flushPendingSaves();
+    await editConfigs([tab.path], (configs) => {
+      if (!rekeyCard(configs[tab.path], getCardKey(ghost), newKey))
+        throw new Error(`no config entry for ${getCardKey(ghost)}`);
+    });
     await refreshTabs();
-    uiState.showToast("Зв'язок відновлено");
+    uiState.showToast(done);
   } catch (err) {
-    logService.log("error", "Failed to link file manually", err);
+    report(
+      "Failed to change orphaned config",
+      err,
+      "Не вдалося змінити запис!",
+    );
   }
 }
 
@@ -1057,7 +1082,7 @@ async function updateCardHotkey(card: Card, newHotkey: string): Promise<void> {
   card.hotkey = newHotkey;
   card.isCustomHotkey = true; // Forcing it to be custom even if empty (Disabled mode)
   card.isHotkeyConflicting = false;
-  await saveCurrentTabConfig();
+  if (!(await saveCurrentTabConfig())) return;
   await refreshTabs();
   uiState.showToast(
     newHotkey ? `Гарячу клавішу оновлено` : `Гарячу клавішу вимкнено`,
@@ -1067,7 +1092,7 @@ async function updateCardHotkey(card: Card, newHotkey: string): Promise<void> {
 async function resetCardHotkeyToDefault(card: Card): Promise<void> {
   card.hotkey = "";
   card.isCustomHotkey = false; // System will auto-assign
-  await saveCurrentTabConfig();
+  if (!(await saveCurrentTabConfig())) return;
   await refreshTabs();
   uiState.showToast(`Повернуто до автоматичного призначення`);
 }
@@ -1090,7 +1115,7 @@ async function resolveHotkeyConflict(selectedCard: Card): Promise<void> {
     }
   }
   uiState.closeHotkeyConflict();
-  await saveCurrentTabConfig();
+  if (!(await saveCurrentTabConfig())) return;
   await refreshTabs();
   uiState.showToast(`Гарячу клавішу закріплено за: ${selectedCard.name}`);
 }
@@ -1102,8 +1127,8 @@ async function updateCardSettings(
   Object.assign(card, settings);
   if (settings.displayName === "") card.displayName = null;
   card.name = card.displayName || card.fileName;
-  await saveCurrentTabConfig();
-  uiState.showToast(`Налаштування збережено: ${card.name}`);
+  if (await saveCurrentTabConfig())
+    uiState.showToast(`Налаштування збережено: ${card.name}`);
 }
 
 async function copyCard(card: Card): Promise<void> {

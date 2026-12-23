@@ -312,8 +312,8 @@
     isLinking = true;
   }
 
-  function performManualLink(fileName: string) {
-    linkFileManually(card, fileName);
+  function performManualLink(realCard: Card) {
+    linkFileManually(card, realCard);
     isLinking = false;
   }
 </script>
@@ -584,7 +584,7 @@
               {#each appState.activeCards.filter((c) => !c.isMissing) as realCard}
                 <button
                   class="link-option"
-                  onclick={() => performManualLink(realCard.fileName)}
+                  onclick={() => performManualLink(realCard)}
                   data-testid={`link-option-${card.id}-${realCard.id}`}
                 >
                   {realCard.fileName}

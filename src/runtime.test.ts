@@ -181,6 +181,15 @@ describe("можливості вікна", () => {
     expect(permissions).toContain("shell:default");
   });
 
+  it("«Документи» цілком не відкриті, а потрібні команди дозволені", () => {
+    expect(
+      asText,
+      "fs:allow-document-* відкриває ВСІ документи людини, а не теку застосунку",
+    ).not.toContain("fs:allow-document");
+    for (const command of ["read-file", "write-file", "stat", "rename"])
+      expect(permissions).toContain(`fs:allow-${command}`);
+  });
+
   it("файлова область не виходить за теку проєкту", () => {
     const scope = permissions.find(
       (p): p is { identifier: string; allow: { path: string }[] } =>

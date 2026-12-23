@@ -93,19 +93,20 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
         `Assignment found for ${code}: ${assignment.name}, confirmCount=${confirmCount}`,
       );
 
-      const executeAction = () => {
+      const executeAction = async () => {
         logService.info(
           "app",
           `Executing assignment action: ${assignment.name} (${assignment.path})`,
         );
-        invoke("launch_program_by_path", { path: assignment.path }).catch(
-          (err) =>
-            logService.error(
-              "app",
-              `Failed to launch: ${assignment.path}`,
-              err,
-            ),
-        );
+        try {
+          await invoke("launch_program_by_path", { path: assignment.path });
+        } catch (err) {
+          // Вікно лишається: сховане забрало б і причину, і спробу ще раз.
+          const reason = err instanceof Error ? err.message : String(err);
+          logService.error("app", `Failed to launch: ${assignment.path}`, err);
+          uiState.showToast(`«${assignment.name}»: ${reason}`);
+          return;
+        }
         // Hide window after successful launch (like Start Menu)
         invoke("hide_window").catch(() => {
           getCurrentWindow().hide();
@@ -125,7 +126,7 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
         });
         return true; // Modal is open, wait for further presses
       } else {
-        executeAction();
+        void executeAction();
         return true;
       }
     }

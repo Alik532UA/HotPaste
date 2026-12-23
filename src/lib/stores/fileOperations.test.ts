@@ -1,0 +1,300 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeDisk } from "../services/fakeDisk.testkit";
+import type { HotPasteConfig } from "../types";
+
+const world = vi.hoisted(() => ({
+  disk: null as unknown as FakeDisk,
+  invoke: null as null | ((command: string, args: any) => Promise<unknown>),
+}));
+
+vi.mock("@tauri-apps/plugin-fs", () =>
+  Object.fromEntries(
+    [
+      "exists",
+      "mkdir",
+      "readDir",
+      "stat",
+      "readFile",
+      "writeFile",
+      "copyFile",
+      "rename",
+      "remove",
+    ].map((name) => [
+      name,
+      (...args: unknown[]) => (world.disk.plugin as any)[name](...args),
+    ]),
+  ),
+);
+vi.mock("@tauri-apps/api/path", () => ({
+  documentDir: async () => "C:/Docs",
+  join: async (...parts: string[]) => parts.join("/"),
+}));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (command: string, args: any) =>
+    world.invoke
+      ? world.invoke(command, args)
+      : world.disk.invoke(command, args),
+}));
+vi.mock("../utils/runtime", async (original) => ({
+  ...(await original<object>()),
+  isTauri: () => true,
+}));
+
+import { fsState } from "./fileSystemState.svelte";
+import { hotkeyState } from "./hotkeyState.svelte";
+import { uiState } from "./uiState.svelte";
+
+const CONFIG = "_hotpaste.json";
+let toasts: string[];
+
+const configOf = (tab: string): HotPasteConfig =>
+  JSON.parse(world.disk.text(`${tab}/${CONFIG}`) ?? "{}");
+const json = (config: HotPasteConfig) => JSON.stringify(config);
+const card = (path: string) => {
+  const found = fsState.tabs
+    .flatMap((tab) => tab.cards)
+    .find((c) => c.filePath === path);
+  if (!found) throw new Error(`no card ${path}`);
+  return found;
+};
+const tab = (path: string) => fsState.tabs.find((t) => t.path === path)!;
+
+async function open(files: Record<string, string>, active = "a") {
+  world.disk = new FakeDisk(files);
+  uiState.selectTab(0, 0);
+  await fsState.refreshTabs();
+  select(active);
+}
+function select(path: string) {
+  const index = fsState.tabs.findIndex((t) => t.path === path);
+  uiState.selectTab(index, fsState.tabs.length, fsState.tabs[index].type);
+}
+/** Натиснути «так» і дочекатися, доки вікно закриється саме. */
+async function confirmAll() {
+  uiState.confirmActionStep();
+  await new Promise((done) => setTimeout(done, 150));
+}
+
+beforeEach(() => {
+  toasts = [];
+  world.invoke = null;
+  vi.spyOn(uiState, "showToast").mockImplementation((text: string) => {
+    toasts.push(text);
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("порядок карток", () => {
+  it("зберігається у вкладці, яку міняли, а не в тій, на яку перейшли", async () => {
+    await open({ "a/1.txt": "1", "a/2.txt": "2", "b/3.txt": "3" });
+    vi.useFakeTimers();
+    fsState.moveCard(0, 1);
+    vi.advanceTimersByTime(100);
+    select("b");
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+
+    expect(configOf("a").tab?.order).toEqual(["2.txt", "1.txt"]);
+    expect(world.disk.text(`b/${CONFIG}`)).toBeUndefined();
+  });
+
+  it("у підпапках переживає перечитування", async () => {
+    await open({ "a/x/n.txt": "1", "a/y/n.txt": "2" });
+    fsState.moveCard(0, 1);
+    await fsState.refreshTabs();
+    expect(tab("a").cards.map((c) => c.filePath)).toEqual([
+      "a/y/n.txt",
+      "a/x/n.txt",
+    ]);
+  });
+
+  it("старий запис із самими іменами досі діє", async () => {
+    await open({
+      "a/x/1.txt": "1",
+      "a/x/2.txt": "2",
+      [`a/${CONFIG}`]: json({ tab: { order: ["2.txt", "1.txt"] } } as any),
+    });
+    expect(tab("a").cards.map((c) => c.fileName)).toEqual(["2.txt", "1.txt"]);
+  });
+});
+
+describe("непрочитані налаштування не затираються", () => {
+  const broken = '{"cards": {"1.txt": {"hotkey"';
+
+  it.each([
+    ["зберегти", () => fsState.saveCurrentTabConfig()],
+    ["видалити", () => fsState.deleteCard(card("a/1.txt")).then(confirmAll)],
+    ["перенести", () => fsState.moveCardToTab(card("a/1.txt"), "b")],
+    ["у папку", () => fsState.moveCardToFolder(card("a/1.txt"), "sub")],
+    ["дублювати", () => fsState.duplicateCard(card("a/1.txt"))],
+    [
+      "перейменувати",
+      () => fsState.renamePhysicalFile(card("a/1.txt"), "9.txt"),
+    ],
+    ["вкладку", () => fsState.duplicateTab(tab("a"))],
+  ])("%s", async (_name, act) => {
+    await open({ "a/1.txt": "1", "b/2.txt": "2", [`a/${CONFIG}`]: broken });
+    toasts = [];
+    await act();
+
+    expect(world.disk.text(`a/${CONFIG}`)).toBe(broken);
+    expect(world.disk.text("a/1.txt")).toBe("1");
+    expect(
+      world.disk.files().filter((file) => !file.includes(".broken-")),
+    ).toEqual([`a/${CONFIG}`, "a/1.txt", "b/2.txt"].sort());
+    expect(toasts.at(-1)).toContain("пошкоджено");
+  });
+});
+
+describe("дії з файлами", () => {
+  it("картка переходить у папку разом із налаштуваннями", async () => {
+    await open({
+      "a/1.txt": "1",
+      "a/sub/1.txt": "чужий",
+      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } } as any),
+    });
+    await fsState.moveCardToFolder(card("a/1.txt"), "sub");
+
+    expect(world.disk.text("a/sub/1.txt")).toBe("чужий");
+    expect(world.disk.text("a/sub/1 (2).txt")).toBe("1");
+    expect(configOf("a").cards?.["sub/1 (2).txt"].color).toBe("red");
+    expect(configOf("a").cards?.["1.txt"]).toBeUndefined();
+
+    await fsState.moveCardToFolder(card("a/sub/1 (2).txt"), null);
+    expect(world.disk.text("a/1 (2).txt")).toBe("1");
+  });
+
+  it("картка переходить у вкладку під справжнім новим іменем", async () => {
+    await open({
+      "a/sub/1.txt": "1",
+      "b/1.txt": "чужий",
+      [`a/${CONFIG}`]: json({
+        cards: { "sub/1.txt": { color: "red" } },
+      } as any),
+    });
+    await fsState.moveCardToTab(card("a/sub/1.txt"), "b");
+    expect(world.disk.text("b/1.txt")).toBe("чужий");
+    expect(configOf("b").cards?.["1 (2).txt"].color).toBe("red");
+    expect(configOf("a").cards).toEqual({});
+  });
+
+  it("вкладка дублюється з підпапками й налаштуваннями", async () => {
+    const files = {
+      "a/1.txt": "1",
+      "a/2.txt": "2",
+      "a/sub/3.txt": "3",
+      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } } as any),
+    };
+    await open(files);
+    await fsState.duplicateTab(tab("a"));
+    await fsState.duplicateTab(tab("a"));
+    for (const copy of ["a_copy", "a_copy (2)"]) {
+      expect(world.disk.text(`${copy}/1.txt`)).toBe("1");
+      expect(world.disk.text(`${copy}/2.txt`)).toBe("2");
+      expect(world.disk.text(`${copy}/sub/3.txt`)).toBe("3");
+      expect(configOf(copy).cards?.["1.txt"].color).toBe("red");
+    }
+  });
+
+  it("невдале дублювання прибирає лише свою теку", async () => {
+    await open({ "a/1.txt": "1", "a/2.txt": "2", "a_copy/old.txt": "чуже" });
+    world.disk.busy.add("a/2.txt");
+    await fsState.duplicateTab(tab("a"));
+    expect(world.disk.files()).toEqual([
+      "a/1.txt",
+      "a/2.txt",
+      "a_copy/old.txt",
+    ]);
+    expect(toasts.at(-1)).toContain("Помилка дублювання");
+  });
+
+  it("видалена картка — в кошику, а без кошика питаємо окремо", async () => {
+    await open({ "a/1.txt": "1", "a/2.txt": "2" });
+    await fsState.deleteCard(card("a/1.txt"));
+    await confirmAll();
+    expect(world.disk.trash).toEqual(["a/1.txt"]);
+
+    world.disk.trashAvailable = false;
+    await fsState.deleteCard(card("a/2.txt"));
+    await confirmAll();
+    expect(world.disk.text("a/2.txt")).toBe("2");
+    expect(uiState.activeActionConfirmation?.message).toContain("назавжди");
+    await confirmAll();
+    expect(world.disk.text("a/2.txt")).toBeUndefined();
+  });
+});
+
+describe("зниклі файли", () => {
+  const ghost = {
+    hotkey: "KeyZ",
+    displayName: "Адреса",
+    strikethrough: [],
+    fingerprint: { size: 777, lastModified: 5 },
+  };
+  const files = {
+    "a/1.txt": "1",
+    [`a/${CONFIG}`]: json({ cards: { "sub/gone.txt": ghost } } as any),
+  };
+  const missingCard = () => tab("a").cards.find((c) => c.isMissing)!;
+
+  it("збереження вкладки не чіпає запису про зниклий файл", async () => {
+    await open(files);
+    await fsState.saveCurrentTabConfig();
+    expect(configOf("a").cards?.["sub/gone.txt"]).toEqual(ghost);
+  });
+
+  it("запис про файл у підпапці прибирається", async () => {
+    await open(files);
+    await fsState.removeOrphanedConfig(missingCard());
+    expect(configOf("a").cards?.["sub/gone.txt"]).toBeUndefined();
+    expect(missingCard()).toBeUndefined();
+  });
+
+  it("запис привʼязується до наявного файлу", async () => {
+    await open(files);
+    await fsState.linkFileManually(missingCard(), card("a/1.txt"));
+    expect(card("a/1.txt")).toMatchObject({ name: "Адреса", hotkey: "KeyZ" });
+  });
+
+  it("запису немає — помилка, а не «готово»", async () => {
+    await open(files);
+    const stale = missingCard();
+    await fsState.removeOrphanedConfig(stale);
+    toasts = [];
+    await fsState.removeOrphanedConfig(stale);
+    expect(toasts).toEqual(["Не вдалося змінити запис!"]);
+  });
+});
+
+describe("запуск програми з клавіші", () => {
+  const files = {
+    [`a/${CONFIG}`]: json({
+      tab: {
+        type: "keyboard",
+        assignments: { KeyQ: { name: "Гра", path: "C:/game.exe" } },
+      },
+    } as any),
+  };
+
+  it.each([
+    ["не запустилась — вікно лишається з причиною", true],
+    ["запустилась — вікно ховається", false],
+  ])("%s", async (_name, fails) => {
+    await open(files);
+    const calls: string[] = [];
+    world.invoke = async (command) => {
+      calls.push(command);
+      if (fails && command === "launch_program_by_path")
+        return Promise.reject("немає такого файлу");
+    };
+    await hotkeyState.copyCardByHotkey("KeyQ");
+    await vi.waitFor(() => expect(fails ? toasts : calls[1]).toBeTruthy());
+    await new Promise((done) => setTimeout(done, 0));
+
+    expect(calls.includes("hide_window")).toBe(!fails);
+    expect(toasts.join()).toBe(fails ? "«Гра»: немає такого файлу" : "");
+  });
+});

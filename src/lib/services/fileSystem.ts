@@ -5,7 +5,14 @@
 import { QWERTY_CODES } from "../utils/keyboardLayout";
 import type { Tab, Card, HotPasteConfig } from "../types";
 import { CONFIG_FILENAME } from "../types";
-import { HotPasteConfigSchema } from "../schemas/config";
+import {
+  assertNameFree,
+  configPath,
+  freeName,
+  inDirectory,
+  readConfigFile,
+  splitPath,
+} from "./configFile";
 import { TauriFileSystemService } from "./tauriFileSystem";
 import { logService } from "./logService.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
@@ -23,12 +30,21 @@ export interface IFileSystemService {
   readFile(path: string): Promise<string>;
   readFileAsBlob(path: string): Promise<Blob>;
   writeFile(path: string, content: string | Uint8Array): Promise<void>;
-  deleteFile(path: string): Promise<void>;
+  exists(path: string): Promise<boolean>;
+  /** Чи видалене можна повернути. Браузер кошика не має. */
+  readonly hasTrash: boolean;
+  /** У кошик; `NoTrashError` — для цього диска його немає. `permanent` — назавжди. */
+  deleteFile(path: string, permanent?: boolean): Promise<void>;
+  /** Кидає `NameTakenError`, якщо імʼя зайняте. */
   renameFile(path: string, newName: string): Promise<void>;
-  copyFile(path: string, newName: string): Promise<void>;
-  moveFile(path: string, targetTabPath: string): Promise<void>;
+  /**
+   * Копія в тій самій теці або в `targetDir`, переміщення — завжди в теку.
+   * Зайняте імʼя не перезаписується; повертається СПРАВЖНЄ нове імʼя.
+   */
+  copyFile(path: string, newName: string, targetDir?: string): Promise<string>;
+  moveFile(path: string, targetDir: string): Promise<string>;
   createDirectory(name: string): Promise<void>;
-  deleteDirectory(path: string): Promise<void>;
+  deleteDirectory(path: string, permanent?: boolean): Promise<void>;
   renameDirectory(path: string, newName: string): Promise<void>;
   readConfig(tabPath: string): Promise<HotPasteConfig>;
   writeConfig(tabPath: string, config: HotPasteConfig): Promise<void>;
@@ -59,6 +75,7 @@ const SUPPORTED_EXTENSIONS = [".txt", ".md"];
  * Browser-based implementation using File System Access API.
  */
 class LocalFileSystemService implements IFileSystemService {
+  readonly hasTrash = false;
   private rootHandle: FileSystemDirectoryHandle | null = null;
 
   async setProjectRoot(_path: string | null): Promise<boolean> {
@@ -164,12 +181,12 @@ class LocalFileSystemService implements IFileSystemService {
 
     const tabs: Tab[] = [];
     const rootFiles: Card[] = [];
-    const rootConfig = await this.readConfig("__root__");
+    const rootConfig = await this.readConfigOrEmpty("__root__");
 
     for await (const entry of (this.rootHandle as any).values()) {
       const name = entry.name;
       if (entry.kind === "directory") {
-        const config = await this.readConfig(name);
+        const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
         const subfolders: string[] = [];
         const cards = await this.readCardsFromDirectoryRecursive(
@@ -282,14 +299,43 @@ class LocalFileSystemService implements IFileSystemService {
     await dirHandle.removeEntry(fileName);
   }
 
-  async renameFile(path: string, newName: string): Promise<void> {
+  async exists(path: string): Promise<boolean> {
+    const { dir, name } = splitPath(path);
     try {
-      const content = await this.readFile(path);
-      const parentDir = path.split("/").slice(0, -1).join("/") || "__root__";
-      const newPath =
-        parentDir === "__root__" ? newName : `${parentDir}/${newName}`;
+      const parent = await this.getDirectoryHandle(dir);
+      try {
+        await parent.getFileHandle(name);
+      } catch (error) {
+        // Є, але тека, а не файл.
+        if ((error as DOMException).name !== "TypeMismatchError") throw error;
+      }
+      return true;
+    } catch (error) {
+      if ((error as DOMException).name === "NotFoundError") return false;
+      throw error;
+    }
+  }
 
-      await this.writeFile(newPath, content);
+  async renameFile(path: string, newName: string): Promise<void> {
+    const { dir, name } = splitPath(path);
+    try {
+      await assertNameFree(this, dir, name, newName);
+      const content = await this.readFile(path);
+      const target = inDirectory(dir, newName);
+
+      if (name.toLowerCase() === newName.toLowerCase()) {
+        // Той самий файл: «записати нове, видалити старе» видалило б обидва.
+        const spare = inDirectory(
+          dir,
+          await freeName(this, dir, `${name}.tmp`),
+        );
+        await this.writeFile(spare, content);
+        await this.deleteFile(path);
+        await this.writeFile(target, content);
+        await this.deleteFile(spare);
+        return;
+      }
+      await this.writeFile(target, content);
       await this.deleteFile(path);
     } catch (err) {
       logService.error(
@@ -301,38 +347,26 @@ class LocalFileSystemService implements IFileSystemService {
     }
   }
 
-  async copyFile(path: string, newName: string): Promise<void> {
+  async copyFile(
+    path: string,
+    newName: string,
+    targetDir = splitPath(path).dir,
+  ): Promise<string> {
     try {
       const content = await this.readFile(path);
-      const parentDir = path.split("/").slice(0, -1).join("/") || "__root__";
-      const newPath =
-        parentDir === "__root__" ? newName : `${parentDir}/${newName}`;
-      await this.writeFile(newPath, content);
+      const name = await freeName(this, targetDir, newName);
+      await this.writeFile(inDirectory(targetDir, name), content);
+      return name;
     } catch (err) {
       logService.error("FileSystem", `Failed to copy file: ${path}`, err);
       throw err;
     }
   }
 
-  async moveFile(path: string, targetTabPath: string): Promise<void> {
-    try {
-      const content = await this.readFile(path);
-      const fileName = path.split("/").pop()!;
-      const newPath =
-        targetTabPath === "__root__"
-          ? fileName
-          : `${targetTabPath}/${fileName}`;
-
-      await this.writeFile(newPath, content);
-      await this.deleteFile(path);
-    } catch (err) {
-      logService.error(
-        "FileSystem",
-        `Failed to move file to tab: ${path} -> ${targetTabPath}`,
-        err,
-      );
-      throw err;
-    }
+  async moveFile(path: string, targetDir: string): Promise<string> {
+    const name = await this.copyFile(path, splitPath(path).name, targetDir);
+    await this.deleteFile(path);
+    return name;
   }
 
   async createDirectory(name: string): Promise<void> {
@@ -349,36 +383,23 @@ class LocalFileSystemService implements IFileSystemService {
     await this.rootHandle.removeEntry(path, { recursive: true });
   }
 
-  async renameDirectory(path: string, newName: string): Promise<void> {
-    // Renaming directories in FS API is basically moving all files.
-    // Simplified: not fully implemented for browser version.
-    logService.warn(
-      "FileSystem",
-      "Rename directory not implemented for browser",
-    );
+  async renameDirectory(_path: string, _newName: string): Promise<void> {
+    // Перейменування теки тут — це перенесення всіх файлів, і його не написано.
+    // Мовчазне «готово» переписало б налаштування на теку, якої немає.
+    throw new Error("Rename directory is not implemented for browser");
   }
 
   async readConfig(tabPath: string): Promise<HotPasteConfig> {
-    try {
-      const configPath =
-        tabPath === "__root__"
-          ? CONFIG_FILENAME
-          : `${tabPath}/${CONFIG_FILENAME}`;
-      const content = await this.readFile(configPath);
-      const raw = JSON.parse(content);
-      const result = HotPasteConfigSchema.safeParse(raw);
-      return result.success ? result.data : { tab: {}, cards: {} };
-    } catch {
-      return { tab: {}, cards: {} };
-    }
+    return readConfigFile(this, tabPath);
+  }
+
+  /** Для показу: одна зіпсована вкладка не ховає решти. Писати з цього не можна. */
+  private async readConfigOrEmpty(tabPath: string): Promise<HotPasteConfig> {
+    return this.readConfig(tabPath).catch(() => ({ tab: {}, cards: {} }));
   }
 
   async writeConfig(tabPath: string, config: HotPasteConfig): Promise<void> {
-    const configPath =
-      tabPath === "__root__"
-        ? CONFIG_FILENAME
-        : `${tabPath}/${CONFIG_FILENAME}`;
-    await this.writeFile(configPath, JSON.stringify(config, null, 2));
+    await this.writeFile(configPath(tabPath), JSON.stringify(config, null, 2));
   }
 
   private async readCardsFromDirectoryRecursive(

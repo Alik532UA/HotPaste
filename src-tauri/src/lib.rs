@@ -32,7 +32,7 @@ mod window;
 use hook::{kill_hook_worker, restart_hook_worker_tauri};
 use icons::{clear_icon_cache, get_shortcut_icon, get_shortcut_icons_batch, save_icon};
 use launch::{launch_program_by_path, launch_start_program};
-use paths::{open_local_shortcuts_folder, reveal_in_project};
+use paths::{move_to_trash, open_local_shortcuts_folder, reveal_in_project};
 use shortcuts::{
     get_local_shortcuts, get_running_processes, get_system_apps, get_system_shortcuts,
 };
@@ -77,6 +77,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
+        // Дозвіл на обрану теку переживає перезапуск. Після `fs`: зберігає її область.
+        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -96,6 +98,7 @@ pub fn run() {
             hide_window,
             restart_hook_worker_tauri,
             reveal_in_project,
+            move_to_trash,
             save_icon,
             open_local_shortcuts_folder,
             open_devtools

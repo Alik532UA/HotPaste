@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeDisk, ROOT } from "./fakeDisk.testkit";
+
+const world = vi.hoisted(() => ({
+  disk: null as unknown as FakeDisk,
+  tauri: false,
+  picked: null as string | null,
+  openOptions: null as Record<string, unknown> | null,
+}));
+
+vi.mock("@tauri-apps/plugin-fs", () =>
+  Object.fromEntries(
+    [
+      "exists",
+      "mkdir",
+      "readDir",
+      "stat",
+      "readFile",
+      "writeFile",
+      "copyFile",
+      "rename",
+      "remove",
+    ].map((name) => [
+      name,
+      (...args: unknown[]) => (world.disk.plugin as any)[name](...args),
+    ]),
+  ),
+);
+vi.mock("@tauri-apps/api/path", () => ({
+  documentDir: async () => "C:/Docs",
+  join: async (...parts: string[]) => parts.join("/"),
+  dirname: async (path: string) => path.slice(0, path.lastIndexOf("/")),
+}));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (command: string, args: { path: string }) =>
+    world.disk.invoke(command, args),
+}));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: async (options: Record<string, unknown>) => {
+    world.openOptions = options;
+    return world.picked;
+  },
+}));
+vi.mock("../utils/runtime", async (original) => ({
+  ...(await original<object>()),
+  isTauri: () => world.tauri,
+}));
+vi.mock("./directoryHandleStore", () => ({
+  saveDirectoryHandle: async () => {},
+  loadDirectoryHandle: async () => null,
+  clearDirectoryHandle: async () => {},
+}));
+
+import { createFileSystemService } from "./fileSystem";
+import {
+  ConfigUnreadableError,
+  NameTakenError,
+  NoTrashError,
+} from "./configFile";
+
+const CONFIG = "_hotpaste.json";
+
+async function service(kind: "tauri" | "browser", files = {}) {
+  world.disk = new FakeDisk(files);
+  world.tauri = kind === "tauri";
+  const fs = createFileSystemService();
+  if (kind === "browser") {
+    vi.stubGlobal("window", {
+      showDirectoryPicker: async () => world.disk.handle(),
+    });
+    await fs.requestAccess();
+  }
+  return fs;
+}
+
+beforeEach(() => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      removeItem: (key: string) => saved.delete(key),
+    },
+  });
+  world.openOptions = null;
+});
+
+describe.each(["tauri", "browser"] as const)("файлова служба: %s", (kind) => {
+  it("немає файлу налаштувань — порожні налаштування", async () => {
+    const fs = await service(kind, { "a/note.txt": "1" });
+    expect(await fs.readConfig("a")).toEqual({ tab: {}, cards: {} });
+  });
+
+  it.each([
+    ["зіпсований JSON", '{"cards": {'],
+    ["поле не за схемою", '{"cards":{"note.txt":{"hotkey":5}}}'],
+  ])("%s — виняток і копія, а не порожнеча", async (_name, text) => {
+    const fs = await service(kind, { [`a/${CONFIG}`]: text });
+    await expect(fs.readConfig("a")).rejects.toThrow(ConfigUnreadableError);
+    await expect(fs.readConfig("a")).rejects.toThrow(ConfigUnreadableError);
+
+    expect(world.disk.text(`a/${CONFIG}`)).toBe(text);
+    const copies = world.disk.files().filter((f) => f.includes(".broken-"));
+    expect(copies).toHaveLength(1);
+    expect(world.disk.text(copies[0])).toBe(text);
+  });
+
+  it("зайнятий файл — виняток без копії", async () => {
+    const fs = await service(kind, { [`a/${CONFIG}`]: "{}" });
+    world.disk.busy.add(`a/${CONFIG}`);
+    await expect(fs.readConfig("a")).rejects.toThrow(ConfigUnreadableError);
+    expect(world.disk.files()).toEqual([`a/${CONFIG}`]);
+  });
+
+  it("зіпсовані налаштування однієї вкладки не ховають решти", async () => {
+    const fs = await service(kind, {
+      [`a/${CONFIG}`]: "{",
+      "a/one.txt": "1",
+      "b/two.txt": "2",
+    });
+    const tabs = await fs.readDirectory();
+    expect(tabs.map((t) => [t.path, t.cards.length])).toEqual([
+      ["a", 1],
+      ["b", 1],
+    ]);
+  });
+
+  it("запис налаштувань читається назад і не лишає тимчасового файлу", async () => {
+    const fs = await service(kind, { "a/note.txt": "1" });
+    await fs.writeConfig("a", { cards: { "note.txt": { hotkey: "KeyQ" } } });
+    expect((await fs.readConfig("a")).cards?.["note.txt"].hotkey).toBe("KeyQ");
+    expect(world.disk.files()).toEqual([`a/${CONFIG}`, "a/note.txt"]);
+  });
+
+  it("переміщення в теку з таким іменем лишає обидва файли", async () => {
+    const fs = await service(kind, { "a/note.txt": "A", "b/note.txt": "B" });
+    expect(await fs.moveFile("a/note.txt", "b")).toBe("note (2).txt");
+    expect(world.disk.files()).toEqual(["b/note (2).txt", "b/note.txt"]);
+    expect(world.disk.text("b/note.txt")).toBe("B");
+    expect(world.disk.text("b/note (2).txt")).toBe("A");
+  });
+
+  it("переміщення в корінь і в підпапку", async () => {
+    const fs = await service(kind, { "a/x.txt": "X", "a/sub/y.txt": "Y" });
+    await fs.moveFile("a/x.txt", "a/sub");
+    await fs.moveFile("a/sub/y.txt", "__root__");
+    expect(world.disk.files()).toEqual(["a/sub/x.txt", "y.txt"]);
+  });
+
+  it("друга копія не затирає першої", async () => {
+    const fs = await service(kind, { "a/n.txt": "1" });
+    expect(await fs.copyFile("a/n.txt", "n_copy.txt")).toBe("n_copy.txt");
+    world.disk.put("a/n_copy.txt", "правлена");
+    expect(await fs.copyFile("a/n.txt", "n_copy.txt")).toBe("n_copy (2).txt");
+    expect(world.disk.text("a/n_copy.txt")).toBe("правлена");
+  });
+
+  it("перейменування на зайняте імʼя — відмова, обидва цілі", async () => {
+    const fs = await service(kind, { "a/x.txt": "X", "a/y.txt": "Y" });
+    await expect(fs.renameFile("a/x.txt", "y.txt")).rejects.toThrow(
+      NameTakenError,
+    );
+    expect(world.disk.text("a/x.txt")).toBe("X");
+    expect(world.disk.text("a/y.txt")).toBe("Y");
+  });
+
+  it("змінити лише регістр літер можна", async () => {
+    const fs = await service(kind, { "a/Note.txt": "X" });
+    await fs.renameFile("a/Note.txt", "note.txt");
+    expect(world.disk.files()).toEqual(["a/note.txt"]);
+    expect(world.disk.text("a/note.txt")).toBe("X");
+  });
+});
+
+describe("лише застосунок", () => {
+  it("видалене лягає в кошик", async () => {
+    const fs = await service("tauri", { "a/x.txt": "X", "b/y.txt": "Y" });
+    await fs.deleteFile("a/x.txt");
+    await fs.deleteDirectory("b");
+    expect(world.disk.trash).toEqual(["a/x.txt", "b"]);
+  });
+
+  it("кошика немає — файл цілий, доки не дозволять назавжди", async () => {
+    const fs = await service("tauri", { "a/x.txt": "X" });
+    world.disk.trashAvailable = false;
+    await expect(fs.deleteFile("a/x.txt")).rejects.toThrow(NoTrashError);
+    expect(world.disk.text("a/x.txt")).toBe("X");
+    await fs.deleteFile("a/x.txt", true);
+    expect(world.disk.files()).toEqual([]);
+  });
+
+  it("зайнята назва теки не дає її перейменувати", async () => {
+    const fs = await service("tauri", { "a/x.txt": "X", "b/y.txt": "Y" });
+    await expect(fs.renameDirectory("a", "b")).rejects.toThrow(NameTakenError);
+    expect(world.disk.files()).toEqual(["a/x.txt", "b/y.txt"]);
+  });
+
+  it("обрана тека: з підпапками і переживає перезапуск", async () => {
+    const first = await service("tauri");
+    world.disk.mkdir("D:/Snippets");
+    world.picked = "D:/Snippets";
+    expect(await first.requestAccess()).toBe(true);
+    expect(world.openOptions?.recursive).toBe(true);
+
+    const afterRestart = createFileSystemService();
+    expect(await afterRestart.tryRestoreAccess()).toBe("granted");
+    expect(afterRestart.getRootName()).toBe("Snippets");
+  });
+
+  it("обраної теки зараз немає — питаємо, а не показуємо стандартну", async () => {
+    const first = await service("tauri");
+    world.picked = "E:/Stick";
+    await first.requestAccess();
+
+    const afterRestart = createFileSystemService();
+    expect(await afterRestart.tryRestoreAccess()).toBe("needs-gesture");
+    expect(afterRestart.pendingRootName()).toBe("Stick");
+
+    world.disk.mkdir("E:/Stick");
+    expect(await afterRestart.restoreAccessWithGesture()).toBe(true);
+    expect(afterRestart.getRootName()).toBe("Stick");
+  });
+
+  it("нічого не обирали — стандартна тека", async () => {
+    const fs = await service("tauri");
+    expect(await fs.tryRestoreAccess()).toBe("granted");
+    expect(fs.getRootName()).toBe("Documents/HotPaste");
+    expect(ROOT).toContain("HotPaste");
+  });
+});

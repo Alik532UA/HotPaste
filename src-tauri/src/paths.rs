@@ -5,7 +5,9 @@
 //! `reveal_in_project`, і межу перевіряє файлова система через `canonicalize`,
 //! а не регулярка.
 
+use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_fs::FsExt;
 
 /// Показати файл або теку у провіднику. Внутрішня, без перевірок.
 ///
@@ -26,6 +28,75 @@ pub(crate) fn open_path(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Справжній шлях, якщо він УСЕРЕДИНІ теки застосунку, інакше — відмова.
+///
+/// Тек дві: `Документи/HotPaste` і та, яку людина обрала в системному вікні.
+/// Другу знає область плагіна `fs`: її поповнює лише діалог, а не сторінка.
+fn inside_project(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
+    let target = std::fs::canonicalize(path).map_err(|_| format!("немає «{}»", path))?;
+    let documents = app.path().document_dir().map_err(|e| e.to_string())?;
+    let in_default = std::fs::canonicalize(documents.join("HotPaste"))
+        .is_ok_and(|root| target.starts_with(&root));
+
+    if in_default || app.fs_scope().is_allowed(path) {
+        Ok(target)
+    } else {
+        Err(format!("«{}» лежить поза текою HotPaste", path))
+    }
+}
+
+/// Прибрати файл або теку вкладки В КОШИК.
+///
+/// Відмова `no-trash` — кошика для цього диска немає (мережевий, флешка).
+/// Видаляти натомість назавжди тут не можна: про це питають людину окремо.
+#[tauri::command]
+pub(crate) async fn move_to_trash(app: AppHandle, path: String) -> Result<(), String> {
+    let target = inside_project(&app, &path)?;
+    // Саму теку застосунку не видаляють — лише те, що в ній.
+    let documents = app.path().document_dir().map_err(|e| e.to_string())?;
+    if std::fs::canonicalize(documents.join("HotPaste")).is_ok_and(|root| root == target) {
+        return Err("теку HotPaste цілком не видаляємо".into());
+    }
+    if !has_trash(&target) {
+        return Err("no-trash".into());
+    }
+    // `path`, а не `target`: оболонка Windows не приймає розгорнутої форми `\\?\`.
+    tauri::async_runtime::spawn_blocking(move || {
+        trash::delete(path.replace('/', std::path::MAIN_SEPARATOR_STR)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Кошик Windows є лише на вбудованих дисках: на решті «видалити в кошик»
+/// мовчки видаляє назавжди.
+#[cfg(target_os = "windows")]
+fn has_trash(target: &std::path::Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::{Component, Prefix};
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_FIXED: u32 = 3;
+
+    let Some(Component::Prefix(prefix)) = target.components().next() else {
+        return false;
+    };
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else {
+        return false;
+    };
+    let root = format!("{}:\\", letter as char);
+    let wide: Vec<u16> = std::ffi::OsStr::new(&root)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+    // SAFETY: рядок завершено нулем, і він живий до кінця виклику.
+    unsafe { GetDriveTypeW(wide.as_ptr()) == DRIVE_FIXED }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn has_trash(_target: &std::path::Path) -> bool {
+    true
+}
+
 /// Показати у провіднику щось УСЕРЕДИНІ теки проєкту.
 ///
 /// Доти те саме робив фронтенд, і двома способами одразу:
@@ -35,28 +106,14 @@ pub(crate) fn open_path(path: &str) -> Result<(), String> {
 /// із будь-чим», тобто запустити будь-яку програму; схема `file:` в
 /// `shell:allow-open` — те саме коротшим шляхом.
 ///
-/// Потреба ж вузька: показати теку вкладки, а вона завжди лежить у
-/// `Документи/HotPaste`. Тому межа тут, а не в регулярці ACL, і перевіряє її
+/// Потреба ж вузька: показати теку вкладки. Тому межа тут, а не в регулярці ACL, і перевіряє її
 /// файлова система: `canonicalize` розкриває `..`, без якого
 /// `HotPaste\..\..\Windows\System32` пройшов би перевірку префікса.
 #[tauri::command]
 pub(crate) async fn reveal_in_project(app: AppHandle, path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        let root = app
-            .path()
-            .document_dir()
-            .map_err(|e| e.to_string())?
-            .join("HotPaste");
-
-        let root = std::fs::canonicalize(&root)
-            .map_err(|_| "теки Документи/HotPaste немає".to_string())?;
-        let target = std::fs::canonicalize(&path).map_err(|_| format!("немає «{}»", path))?;
-
-        if !target.starts_with(&root) {
-            return Err(format!("«{}» лежить поза текою Документи/HotPaste", path));
-        }
-
+        let target = inside_project(&app, &path)?;
         open_path(&target.to_string_lossy())
     }
     #[cfg(not(target_os = "windows"))]

@@ -230,12 +230,15 @@ function confirmActionStep(): void {
 
     if (modals.actionConfirmation.remaining <= 0) {
       logService.info("ui", "Confirmation complete. Executing final action.");
-      modals.actionConfirmation.onConfirm();
+      const done = modals.actionConfirmation;
+      done.onConfirm();
 
       // Delay clearing the state slightly so that the current keydown event
       // finishes propagation while the "blocker" is still active.
       setTimeout(() => {
-        modals.actionConfirmation = null;
+        // Дія могла поставити наступне питання — його не закриваємо.
+        if (modals.actionConfirmation === done)
+          modals.actionConfirmation = null;
       }, 100);
     }
   } else {
