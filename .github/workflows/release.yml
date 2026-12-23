@@ -57,11 +57,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Коміт із `master`: коміти гілки `stable` автор дії згодом видаляє. Версію
+      # Rust задає `toolchain`, а не посилання.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
 
       # Кеш збірки Rust. Без нього кожен випуск компілює всі залежності з нуля —
       # це і є ті двадцять хвилин.
-      - uses: swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
 
@@ -86,7 +90,7 @@ jobs:
       # `--bin HotPaste`: у `Cargo.toml` два бінарники з одного `main.rs`, і
       # типовий (`default-run`) — це dev-збірка.
       - name: Збірка застосунку й публікація
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
