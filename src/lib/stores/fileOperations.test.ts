@@ -4,6 +4,7 @@ import type { HotPasteConfig } from "../types";
 
 const world = vi.hoisted(() => ({
   disk: null as unknown as FakeDisk,
+  clipboard: async (): Promise<string> => "",
   invoke: null as null | ((command: string, args: any) => Promise<unknown>),
 }));
 
@@ -34,6 +35,9 @@ vi.mock("@tauri-apps/api/core", () => ({
     world.invoke
       ? world.invoke(command, args)
       : world.disk.invoke(command, args),
+}));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  readText: () => world.clipboard(),
 }));
 vi.mock("../utils/runtime", async (original) => ({
   ...(await original<object>()),
@@ -480,6 +484,32 @@ describe("зниклі файли", () => {
     toasts = [];
     await fsState.removeOrphanedConfig(stale);
     expect(toasts).toEqual(["Не вдалося змінити запис!"]);
+  });
+});
+
+describe("швидка вставка", () => {
+  it("створює картку з буфера", async () => {
+    await open({ "a/1.txt": "1" });
+    world.clipboard = async () => "новий текст";
+    await hotkeyState.quickPasteFromClipboard();
+    expect(world.disk.text("a/новий_текст.txt")).toBe("новий текст");
+  });
+
+  it("збій збереження не видається за збій буфера", async () => {
+    await open({ "a/1.txt": "1" });
+    world.clipboard = async () => "новий текст";
+    vi.spyOn(world.disk.plugin, "writeFile").mockRejectedValue(
+      new Error("диск повний"),
+    );
+    await hotkeyState.quickPasteFromClipboard();
+    expect(toasts).toEqual(["Помилка збереження: диск повний"]);
+  });
+
+  it("збій буфера названо буфером", async () => {
+    await open({ "a/1.txt": "1" });
+    world.clipboard = () => Promise.reject("немає доступу");
+    await hotkeyState.quickPasteFromClipboard();
+    expect(toasts).toEqual(["Помилка доступу до буфера обміну"]);
   });
 });
 

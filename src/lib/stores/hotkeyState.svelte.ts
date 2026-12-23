@@ -27,9 +27,8 @@ export const hotkeyState = {
 
 /** Create a new card from clipboard content automatically */
 async function quickPasteFromClipboard() {
+  let text = "";
   try {
-    let text = "";
-
     // Determine if running in Tauri environment
     // @ts-ignore
     const isTauri = isTauriRuntime();
@@ -39,37 +38,42 @@ async function quickPasteFromClipboard() {
     } else {
       text = await navigator.clipboard.readText();
     }
-
-    if (!text || text.trim() === "") {
-      uiState.showToast("Буфер обміну порожній");
-      return;
-    }
-
-    // Create a mock card structure for saveCard
-    const tempId = `quick-new-${Date.now()}`;
-    const mockCard: Card = {
-      id: tempId,
-      name: "New Snippet",
-      fileName: "",
-      filePath: tempId,
-      content: text,
-      extension: "txt",
-      displayName: null,
-      hotkey: "",
-      icon: null,
-      color: null,
-      borderColor: null,
-      strikethrough: [],
-      subfolder: null,
-      size: 0,
-      lastModified: 0,
-      isNewMock: true,
-    };
-
-    await fsState.saveCard(mockCard, text);
   } catch (err) {
-    logService.log("error", "Failed to quick paste", err);
+    logService.log("error", "Failed to read clipboard", err);
     uiState.showToast("Помилка доступу до буфера обміну");
+    return;
+  }
+
+  if (!text || text.trim() === "") {
+    uiState.showToast("Буфер обміну порожній");
+    return;
+  }
+
+  // Create a mock card structure for saveCard
+  const tempId = `quick-new-${Date.now()}`;
+  const mockCard: Card = {
+    id: tempId,
+    name: "New Snippet",
+    fileName: "",
+    filePath: tempId,
+    content: text,
+    extension: "txt",
+    displayName: null,
+    hotkey: "",
+    icon: null,
+    color: null,
+    borderColor: null,
+    strikethrough: [],
+    subfolder: null,
+    size: 0,
+    lastModified: 0,
+    isNewMock: true,
+  };
+
+  try {
+    await fsState.saveCard(mockCard, text);
+  } catch {
+    // Причину вже записав у журнал і показав людині сам `saveCard`.
   }
 }
 
