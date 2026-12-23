@@ -301,6 +301,31 @@ describe("непрочитані файли", () => {
   });
 });
 
+describe("службові теки", () => {
+  it("старі записи про файли в них не стають зниклими картками", async () => {
+    const entry = {
+      strikethrough: [],
+      fingerprint: { size: 777, lastModified: 5 },
+    };
+    await open({
+      "a/1.txt": "1",
+      "a/node_modules/x/README.md": "2",
+      [`a/${CONFIG}`]: json({
+        cards: { "node_modules/x/README.md": entry },
+      } as any),
+    });
+    expect(tab("a").cards.map((c) => c.fileName)).toEqual(["1.txt"]);
+  });
+
+  it("назвати так вкладку не можна", async () => {
+    await open({ "a/1.txt": "1" });
+    await fsState.createNewTab(".нотатки");
+    await fsState.renamePhysicalTab(tab("a"), "node_modules");
+    expect(world.disk.files()).toEqual(["a/1.txt"]);
+    expect(toasts.filter((text) => text.includes("службова"))).toHaveLength(2);
+  });
+});
+
 describe("закреслені рядки", () => {
   const copied = async (path: string) => {
     let text = "";

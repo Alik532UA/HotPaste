@@ -13,8 +13,13 @@ import {
   inDirectory,
   NameTakenError,
   NoTrashError,
+  ServiceNameError,
 } from "../services/configFile";
-import { isUnreadable } from "../services/tabContents";
+import {
+  inServiceFolder,
+  isServiceFolder,
+  isUnreadable,
+} from "../services/tabContents";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
@@ -200,7 +205,9 @@ if (typeof document !== "undefined") {
 function report(action: string, err: unknown, fallback: string): void {
   logService.log("error", action, err);
   const explained =
-    err instanceof ConfigUnreadableError || err instanceof NameTakenError;
+    err instanceof ConfigUnreadableError ||
+    err instanceof NameTakenError ||
+    err instanceof ServiceNameError;
   uiState.showToast(explained ? err.message : fallback);
 }
 
@@ -361,7 +368,8 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
     const diskFileKeys = new Set(tab.cards.map(getCardKey));
     const configKeys = Object.keys(config.cards);
     const orphanedKeys = configKeys.filter(
-      (k) => !diskFileKeys.has(k) && !isUnreadable(tab, k),
+      (k) =>
+        !diskFileKeys.has(k) && !isUnreadable(tab, k) && !inServiceFolder(k),
     );
 
     if (orphanedKeys.length > 0) {
@@ -856,6 +864,7 @@ async function createNewTab(
   type: TabType = "snippets",
 ): Promise<void> {
   try {
+    if (isServiceFolder(name)) throw new ServiceNameError(name);
     if (await getFSService().exists(name)) throw new NameTakenError(name);
     await getFSService().createDirectory(name);
     await editConfigs([name], (configs) => {
@@ -904,6 +913,7 @@ async function removeTab(tab: Tab, permanent = false): Promise<void> {
 async function renamePhysicalTab(tab: Tab, newDirName: string): Promise<void> {
   if (!newDirName || newDirName === tab.path || tab.path === "__root__") return;
   try {
+    if (isServiceFolder(newDirName)) throw new ServiceNameError(newDirName);
     const oldPath = tab.path;
     await flushPendingSaves();
     await editConfigs(["__root__"], async ({ __root__: root }) => {

@@ -148,6 +148,33 @@ describe.each(["tauri", "browser"] as const)("файлова служба: %s", 
     ]);
   });
 
+  it("службові теки — не вкладки, а звичайні лишаються", async () => {
+    const fs = await service(kind, {
+      ".git/note.txt": "1",
+      ".assets/icons/x.png": "1",
+      "node_modules/pkg/README.md": "1",
+      "code/main.js": "1",
+      "keys/run.lnk": "1",
+      [`keys/${CONFIG}`]: '{"tab":{"type":"keyboard"}}',
+      "listed/main.js": "1",
+      [CONFIG]: '{"tabs":{"listed":{"icon":"Star"}}}',
+      "texts/one.txt": "1",
+      "texts/photo.png": "1",
+      "texts/node_modules/pkg/README.md": "1",
+    });
+    world.disk.mkdir(`${ROOT}/empty`);
+
+    const tabs = await fs.readDirectory();
+    expect(tabs.map((t) => t.path)).toEqual([
+      "empty",
+      "keys",
+      "listed",
+      "texts",
+    ]);
+    expect(tabs[3].cards.map((c) => c.fileName)).toEqual(["one.txt"]);
+    expect(tabs[3].subfolders).toEqual([]);
+  });
+
   it("запис налаштувань читається назад і не лишає тимчасового файлу", async () => {
     const fs = await service(kind, { "a/note.txt": "1" });
     await fs.writeConfig("a", { cards: { "note.txt": { hotkey: "KeyQ" } } });

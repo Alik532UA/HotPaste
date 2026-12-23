@@ -13,7 +13,11 @@ import {
   readConfigFile,
   splitPath,
 } from "./configFile";
-import type { FolderContents } from "./tabContents";
+import {
+  isServiceFolder,
+  isTabFolder,
+  type FolderContents,
+} from "./tabContents";
 import { TauriFileSystemService } from "./tauriFileSystem";
 import { logService } from "./logService.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
@@ -188,9 +192,14 @@ class LocalFileSystemService implements IFileSystemService {
     for await (const entry of (this.rootHandle as any).values()) {
       const name = entry.name;
       if (entry.kind === "directory") {
+        if (isServiceFolder(name)) continue;
         const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
-        const found: FolderContents = { subfolders: [], unreadable: [] };
+        const found: FolderContents = {
+          subfolders: [],
+          unreadable: [],
+          foreign: false,
+        };
         const cards = await this.readCardsFromDirectoryRecursive(
           entry,
           name,
@@ -199,11 +208,7 @@ class LocalFileSystemService implements IFileSystemService {
           found,
         );
 
-        if (
-          cards.length > 0 ||
-          (config.tab && Object.keys(config.tab).length > 0) ||
-          rootTabMeta
-        ) {
+        if (isTabFolder(cards, found, config.tab, rootConfig.tabs?.[name])) {
           tabs.push({
             name:
               rootTabMeta.displayName ||
@@ -467,8 +472,12 @@ class LocalFileSystemService implements IFileSystemService {
             size: file.size,
             lastModified: file.lastModified,
           });
+        } else if (entry.name !== CONFIG_FILENAME) {
+          found.foreign = true;
         }
-      } else if (entry.kind === "directory") {
+      } else if (isServiceFolder(entry.name)) {
+        found.foreign = true;
+      } else {
         const subDir = currentSubDir
           ? `${currentSubDir}/${entry.name}`
           : entry.name;

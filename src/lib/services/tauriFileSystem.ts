@@ -20,7 +20,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { logService } from "./logService.svelte";
 import { storage } from "./storage";
-import type { FolderContents } from "./tabContents";
+import {
+  isServiceFolder,
+  isTabFolder,
+  type FolderContents,
+} from "./tabContents";
 
 /** Шлях до обраної теки. Дозвіл на неї памʼятає `tauri-plugin-persisted-scope`. */
 const ROOT_KEY = "hp_custom_root";
@@ -197,9 +201,14 @@ export class TauriFileSystemService implements IFileSystemService {
     for (const entry of entries as any[]) {
       const name = entry.name || "";
       if (entry.isDirectory) {
+        if (isServiceFolder(name)) continue;
         const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
-        const found: FolderContents = { subfolders: [], unreadable: [] };
+        const found: FolderContents = {
+          subfolders: [],
+          unreadable: [],
+          foreign: false,
+        };
         const cards = await this.readCardsFromDirectoryRecursive(
           name,
           "",
@@ -207,11 +216,7 @@ export class TauriFileSystemService implements IFileSystemService {
           found,
         );
 
-        if (
-          cards.length > 0 ||
-          (config.tab && Object.keys(config.tab).length > 0) ||
-          rootTabMeta
-        ) {
+        if (isTabFolder(cards, found, config.tab, rootConfig.tabs?.[name])) {
           tabs.push({
             name:
               rootTabMeta.displayName ||
@@ -341,7 +346,11 @@ export class TauriFileSystemService implements IFileSystemService {
             strikethrough: cardConfig.strikethrough || [],
             ...read,
           });
+        } else if (entryName !== CONFIG_FILENAME) {
+          found.foreign = true;
         }
+      } else if (isServiceFolder(entryName)) {
+        found.foreign = true;
       } else if (entry.isDirectory) {
         const subDir = currentSubDir
           ? `${currentSubDir}/${entryName}`

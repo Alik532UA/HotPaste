@@ -28,6 +28,14 @@ export class NameTakenError extends AppError {
   }
 }
 
+/** Таку теку застосунок не показує, тож вкладка в ній зникла б. */
+export class ServiceNameError extends AppError {
+  override name = "ServiceNameError";
+  constructor(name: string) {
+    super("service-name", `«${name}» — службова назва. Оберіть іншу`);
+  }
+}
+
 /** Кошика для цього диска немає: видалити можна лише назавжди. */
 export class NoTrashError extends AppError {
   override name = "NoTrashError";
