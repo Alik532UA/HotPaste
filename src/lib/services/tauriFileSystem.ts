@@ -20,6 +20,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { logService } from "./logService.svelte";
 import { storage } from "./storage";
+import type { FolderContents } from "./tabContents";
 
 /** Шлях до обраної теки. Дозвіл на неї памʼятає `tauri-plugin-persisted-scope`. */
 const ROOT_KEY = "hp_custom_root";
@@ -190,6 +191,7 @@ export class TauriFileSystemService implements IFileSystemService {
 
     const tabs: Tab[] = [];
     const rootFiles: Card[] = [];
+    const rootUnreadable: string[] = [];
     const rootConfig = await this.readConfigOrEmpty("__root__");
 
     for (const entry of entries as any[]) {
@@ -197,12 +199,12 @@ export class TauriFileSystemService implements IFileSystemService {
       if (entry.isDirectory) {
         const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
-        const subfolders: string[] = [];
+        const found: FolderContents = { subfolders: [], unreadable: [] };
         const cards = await this.readCardsFromDirectoryRecursive(
           name,
           "",
           config,
-          subfolders,
+          found,
         );
 
         if (
@@ -219,7 +221,8 @@ export class TauriFileSystemService implements IFileSystemService {
               rootTabMeta.displayName || config.tab?.displayName || null,
             hotkey: "",
             cards,
-            subfolders: [...new Set(subfolders)].sort(),
+            subfolders: [...new Set(found.subfolders)].sort(),
+            unreadable: found.unreadable,
             path: name,
             icon: rootTabMeta.icon || config.tab?.icon || null,
             color: rootTabMeta.color || config.tab?.color || null,
@@ -232,14 +235,16 @@ export class TauriFileSystemService implements IFileSystemService {
         const ext = this.getExtension(name);
         const SUPPORTED_EXTENSIONS = [".txt", ".md"];
         if (SUPPORTED_EXTENSIONS.includes(ext) && name !== CONFIG_FILENAME) {
-          const content = await this.readFileInternal(`__root__/${name}`);
+          const read = await this.readCardFile(`__root__/${name}`);
+          if (!read) {
+            rootUnreadable.push(name);
+            continue;
+          }
           const cardConfig = rootConfig.cards?.[name] || {};
-          const stat = await fs.stat(await this.resolvePath(name));
           rootFiles.push({
             id: `__root__/${name}`,
             name: cardConfig.displayName || this.cleanName(name),
             displayName: cardConfig.displayName || null,
-            content,
             hotkey: cardConfig.hotkey || "",
             isCustomHotkey: cardConfig.hotkey !== undefined,
             filePath: `__root__/${name}`,
@@ -250,8 +255,7 @@ export class TauriFileSystemService implements IFileSystemService {
             color: cardConfig.color || null,
             borderColor: cardConfig.borderColor || null,
             strikethrough: cardConfig.strikethrough || [],
-            size: stat.size,
-            lastModified: stat.mtime?.getTime() ?? 0,
+            ...read,
           });
         }
       }
@@ -265,13 +269,14 @@ export class TauriFileSystemService implements IFileSystemService {
       return a.path.localeCompare(b.path);
     });
 
-    if (rootFiles.length > 0) {
+    if (rootFiles.length > 0 || rootUnreadable.length > 0) {
       tabs.unshift({
         name: rootConfig.tab?.displayName || "Файли",
         displayName: rootConfig.tab?.displayName || null,
         hotkey: "",
         cards: rootFiles,
         subfolders: [],
+        unreadable: rootUnreadable,
         path: "__root__",
         icon: rootConfig.tab?.icon || null,
         color: rootConfig.tab?.color || null,
@@ -287,15 +292,19 @@ export class TauriFileSystemService implements IFileSystemService {
     tabDir: string,
     currentSubDir: string,
     config: HotPasteConfig,
-    subfolders: string[],
+    found: FolderContents,
   ): Promise<Card[]> {
     const { fs } = await this.getApi();
     const relativePath = currentSubDir ? `${tabDir}/${currentSubDir}` : tabDir;
     const fullDirPath = await this.resolvePath(relativePath);
-    const entries = await fs.readDir(fullDirPath);
     const cards: Card[] = [];
+    const entries = await fs.readDir(fullDirPath).catch((err) => {
+      logService.error("TauriFS", `Unreadable folder: ${relativePath}`, err);
+      found.unreadable.push(currentSubDir);
+      return [];
+    });
 
-    for (const entry of entries as any[]) {
+    for (const entry of entries) {
       const entryName = entry.name || "";
       if (entry.isFile) {
         const ext = this.getExtension(entryName);
@@ -309,16 +318,17 @@ export class TauriFileSystemService implements IFileSystemService {
             : entryName;
           const fullRelativePath = `${tabDir}/${relativeFilePath}`;
 
-          const content = await this.readFileInternal(fullRelativePath);
+          const read = await this.readCardFile(fullRelativePath);
+          if (!read) {
+            found.unreadable.push(relativeFilePath);
+            continue;
+          }
           const cardConfig = config.cards?.[relativeFilePath] || {};
-          const absolutePath = await this.resolvePath(fullRelativePath);
-          const stat = await fs.stat(absolutePath);
 
           cards.push({
             id: fullRelativePath,
             name: cardConfig.displayName || this.cleanName(entryName),
             displayName: cardConfig.displayName || null,
-            content,
             hotkey: cardConfig.hotkey || "",
             isCustomHotkey: cardConfig.hotkey !== undefined,
             filePath: fullRelativePath,
@@ -329,28 +339,39 @@ export class TauriFileSystemService implements IFileSystemService {
             color: cardConfig.color || null,
             borderColor: cardConfig.borderColor || null,
             strikethrough: cardConfig.strikethrough || [],
-            size: stat.size,
-            lastModified:
-              stat.mtime instanceof Date
-                ? stat.mtime.getTime()
-                : stat.mtime || Date.now(),
+            ...read,
           });
         }
       } else if (entry.isDirectory) {
         const subDir = currentSubDir
           ? `${currentSubDir}/${entryName}`
           : entryName;
-        subfolders.push(subDir);
+        found.subfolders.push(subDir);
         const subCards = await this.readCardsFromDirectoryRecursive(
           tabDir,
           subDir,
           config,
-          subfolders,
+          found,
         );
         cards.push(...subCards);
       }
     }
     return cards;
+  }
+
+  /** `null` — не прочитався: зайнятий, без дозволу, лише в хмарі. */
+  private async readCardFile(
+    pathStr: string,
+  ): Promise<Pick<Card, "content" | "size" | "lastModified"> | null> {
+    try {
+      const { fs } = await this.getApi();
+      const content = await this.readFileInternal(pathStr);
+      const { size, mtime } = await fs.stat(await this.resolvePath(pathStr));
+      return { content, size, lastModified: mtime?.getTime() ?? 0 };
+    } catch (err) {
+      logService.error("TauriFS", `Unreadable file: ${pathStr}`, err);
+      return null;
+    }
   }
 
   async readFile(path: string): Promise<string> {

@@ -78,6 +78,8 @@ export interface Tab {
   cards: Card[];
   /** List of relative subfolder paths found in this tab */
   subfolders: string[];
+  /** Relative paths that could not be read ("" = the whole tab folder) */
+  unreadable?: string[];
   /** Original directory/file handle path */
   path: string;
   /** Tab icon (emoji or null) */

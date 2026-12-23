@@ -58,6 +58,7 @@ export const en = {
     settings: "Tab settings",
     empty: "This tab is empty",
     emptyHint: "Add .txt or .md files to this folder",
+    unreadable: "Could not read",
     displayName: "Display name",
     dirName: "Folder name",
     icon: "Icon",

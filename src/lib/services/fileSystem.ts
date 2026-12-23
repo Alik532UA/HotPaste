@@ -13,6 +13,7 @@ import {
   readConfigFile,
   splitPath,
 } from "./configFile";
+import type { FolderContents } from "./tabContents";
 import { TauriFileSystemService } from "./tauriFileSystem";
 import { logService } from "./logService.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
@@ -181,6 +182,7 @@ class LocalFileSystemService implements IFileSystemService {
 
     const tabs: Tab[] = [];
     const rootFiles: Card[] = [];
+    const rootUnreadable: string[] = [];
     const rootConfig = await this.readConfigOrEmpty("__root__");
 
     for await (const entry of (this.rootHandle as any).values()) {
@@ -188,13 +190,13 @@ class LocalFileSystemService implements IFileSystemService {
       if (entry.kind === "directory") {
         const config = await this.readConfigOrEmpty(name);
         const rootTabMeta = rootConfig.tabs?.[name] || {};
-        const subfolders: string[] = [];
+        const found: FolderContents = { subfolders: [], unreadable: [] };
         const cards = await this.readCardsFromDirectoryRecursive(
           entry,
           name,
           "",
           config,
-          subfolders,
+          found,
         );
 
         if (
@@ -211,7 +213,8 @@ class LocalFileSystemService implements IFileSystemService {
               rootTabMeta.displayName || config.tab?.displayName || null,
             hotkey: "",
             cards,
-            subfolders: [...new Set(subfolders)].sort(),
+            subfolders: [...new Set(found.subfolders)].sort(),
+            unreadable: found.unreadable,
             path: name,
             icon: rootTabMeta.icon || config.tab?.icon || null,
             color: rootTabMeta.color || config.tab?.color || null,
@@ -223,9 +226,13 @@ class LocalFileSystemService implements IFileSystemService {
       } else if (entry.kind === "file") {
         const ext = this.getExtension(name);
         if (SUPPORTED_EXTENSIONS.includes(ext) && name !== CONFIG_FILENAME) {
-          const content = await this.readFileInternal(entry);
+          const read = await this.readCardFile(entry, name);
+          if (!read) {
+            rootUnreadable.push(name);
+            continue;
+          }
+          const { file, content } = read;
           const cardConfig = rootConfig.cards?.[name] || {};
-          const file = await entry.getFile();
           rootFiles.push({
             id: `__root__/${name}`,
             name: cardConfig.displayName || this.cleanName(name),
@@ -256,13 +263,14 @@ class LocalFileSystemService implements IFileSystemService {
       return a.path.localeCompare(b.path);
     });
 
-    if (rootFiles.length > 0) {
+    if (rootFiles.length > 0 || rootUnreadable.length > 0) {
       tabs.unshift({
         name: rootConfig.tab?.displayName || "Файли",
         displayName: rootConfig.tab?.displayName || null,
         hotkey: "",
         cards: rootFiles,
         subfolders: [],
+        unreadable: rootUnreadable,
         path: "__root__",
         icon: rootConfig.tab?.icon || null,
         color: rootConfig.tab?.color || null,
@@ -407,23 +415,39 @@ class LocalFileSystemService implements IFileSystemService {
     tabDir: string,
     currentSubDir: string,
     config: HotPasteConfig,
-    subfolders: string[],
+    found: FolderContents,
   ): Promise<Card[]> {
     const cards: Card[] = [];
+    const entries: (FileSystemFileHandle | FileSystemDirectoryHandle)[] = [];
+    try {
+      for await (const entry of (dirHandle as any).values())
+        entries.push(entry);
+    } catch (err) {
+      logService.error(
+        "FileSystem",
+        `Unreadable folder: ${dirHandle.name}`,
+        err,
+      );
+      found.unreadable.push(currentSubDir);
+    }
 
-    for await (const entry of (dirHandle as any).values()) {
+    for (const entry of entries) {
       if (entry.kind === "file") {
         const ext = this.getExtension(entry.name);
         if (
           SUPPORTED_EXTENSIONS.includes(ext) &&
           entry.name !== CONFIG_FILENAME
         ) {
-          const content = await this.readFileInternal(entry);
           const relativeFilePath = currentSubDir
             ? `${currentSubDir}/${entry.name}`
             : entry.name;
+          const read = await this.readCardFile(entry, relativeFilePath);
+          if (!read) {
+            found.unreadable.push(relativeFilePath);
+            continue;
+          }
+          const { file, content } = read;
           const cardConfig = config.cards?.[relativeFilePath] || {};
-          const file = await entry.getFile();
 
           cards.push({
             id: `${tabDir}/${relativeFilePath}`,
@@ -448,18 +472,32 @@ class LocalFileSystemService implements IFileSystemService {
         const subDir = currentSubDir
           ? `${currentSubDir}/${entry.name}`
           : entry.name;
-        subfolders.push(subDir);
+        found.subfolders.push(subDir);
         const subCards = await this.readCardsFromDirectoryRecursive(
           entry,
           tabDir,
           subDir,
           config,
-          subfolders,
+          found,
         );
         cards.push(...subCards);
       }
     }
     return cards;
+  }
+
+  /** `null` — не прочитався: зайнятий, без дозволу, лише в хмарі. */
+  private async readCardFile(
+    handle: FileSystemFileHandle,
+    path: string,
+  ): Promise<{ file: File; content: string } | null> {
+    try {
+      const file = await handle.getFile();
+      return { file, content: await file.text() };
+    } catch (err) {
+      logService.error("FileSystem", `Unreadable file: ${path}`, err);
+      return null;
+    }
   }
 
   private async getFileHandle(

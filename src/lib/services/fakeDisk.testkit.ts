@@ -13,7 +13,7 @@ const missing = (path: string) =>
 export class FakeDisk {
   /** Нижній регістр → справжній шлях; `null` — тека. */
   private nodes = new Map<string, { path: string; text: string | null }>();
-  /** Шляхи, читання яких падає: файл зайнятий іншою програмою. */
+  /** Шляхи, читання яких падає: зайнятий файл або тека без дозволу. */
   busy = new Set<string>();
   trash: string[] = [];
   trashAvailable = true;
@@ -97,6 +97,8 @@ export class FakeDisk {
   }
 
   children(full: string): { name: string; path: string; isFile: boolean }[] {
+    if (this.busy.has(full.slice(ROOT.length + 1)))
+      throw new Error("os error 5");
     const prefix = `${full.toLowerCase()}/`;
     return [...this.nodes.entries()]
       .filter(

@@ -227,6 +227,80 @@ describe("дії з файлами", () => {
   });
 });
 
+describe("непрочитані файли", () => {
+  const entry = {
+    color: "red",
+    strikethrough: [],
+    fingerprint: { size: 777, lastModified: 5 },
+  };
+  const saved = {
+    "2.txt": entry,
+    "sub/3.txt": entry,
+  };
+  const files = {
+    "a/1.txt": "1",
+    "a/2.txt": "2",
+    "a/sub/3.txt": "3",
+    "a/4.txt": "4",
+    [`a/${CONFIG}`]: json({
+      tab: { order: ["4.txt", "2.txt", "sub/3.txt", "1.txt"] },
+      cards: saved,
+    } as any),
+  };
+  async function openBusy() {
+    world.disk = new FakeDisk(files);
+    world.disk.busy.add("a/2.txt").add("a/sub");
+    uiState.selectTab(0, 0);
+    await fsState.refreshTabs();
+    select("a");
+  }
+
+  it("решта видима, а непрочитане назване й не вважається зниклим", async () => {
+    await openBusy();
+    expect(tab("a").cards.map((c) => c.fileName)).toEqual(["4.txt", "1.txt"]);
+    expect(tab("a").unreadable).toEqual(["2.txt", "sub"]);
+    expect(toasts.at(-1)).toBe("Не прочитано: a/2.txt, a/sub");
+  });
+
+  it("збереження вкладки не губить їхніх налаштувань і місця", async () => {
+    await openBusy();
+    fsState.moveCard(0, 1);
+    await fsState.saveCurrentTabConfig();
+    expect(configOf("a").cards).toMatchObject(saved);
+    expect(configOf("a").tab?.order).toEqual([
+      "1.txt",
+      "2.txt",
+      "sub/3.txt",
+      "4.txt",
+    ]);
+  });
+
+  it("нова картка не лягає поверх непрочитаного файлу", async () => {
+    await openBusy();
+    fsState.startNewCardCreation();
+    await fsState.saveCard(
+      tab("a").cards.find((c) => c.isNewMock)!,
+      "2",
+    );
+    expect(world.disk.text("a/2.txt")).toBe("2");
+    expect(world.disk.text("a/2_v2.txt")).toBe("2");
+  });
+
+  it("неповна копія вкладки не створюється", async () => {
+    await openBusy();
+    await fsState.duplicateTab(tab("a"));
+    expect(world.disk.files().filter((f) => f.startsWith("a_"))).toEqual([]);
+  });
+
+  it("недоступна вся тека — вкладки на екрані лишаються", async () => {
+    await open({ "a/1.txt": "1" });
+    vi.spyOn(world.disk.plugin, "readDir").mockRejectedValue("немає диска");
+    await fsState.refreshTabs();
+    expect(fsState.tabs.map((t) => t.path)).toEqual(["a"]);
+    expect(toasts).toContain("Не вдалося прочитати папку!");
+  });
+});
+
 describe("закреслені рядки", () => {
   const copied = async (path: string) => {
     let text = "";

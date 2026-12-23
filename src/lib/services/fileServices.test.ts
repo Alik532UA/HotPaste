@@ -125,6 +125,29 @@ describe.each(["tauri", "browser"] as const)("файлова служба: %s", 
     ]);
   });
 
+  it("непрочитані файл і тека не ховають решти", async () => {
+    const fs = await service(kind, {
+      "a/one.txt": "1",
+      "a/busy.txt": "2",
+      "a/sub/three.txt": "3",
+      "b/four.txt": "4",
+      "c/five.txt": "5",
+      "root.txt": "6",
+    });
+    for (const path of ["a/busy.txt", "a/sub", "b", "root.txt"])
+      world.disk.busy.add(path);
+
+    const tabs = await fs.readDirectory();
+    expect(
+      tabs.map((t) => [t.path, t.cards.map((c) => c.fileName), t.unreadable]),
+    ).toEqual([
+      ["__root__", [], ["root.txt"]],
+      ["a", ["one.txt"], ["busy.txt", "sub"]],
+      ["b", [], [""]],
+      ["c", ["five.txt"], []],
+    ]);
+  });
+
   it("запис налаштувань читається назад і не лишає тимчасового файлу", async () => {
     const fs = await service(kind, { "a/note.txt": "1" });
     await fs.writeConfig("a", { cards: { "note.txt": { hotkey: "KeyQ" } } });

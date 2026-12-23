@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderOpen, Search as SearchIcon } from "@lucide/svelte";
+  import { FolderOpen, Search as SearchIcon, TriangleAlert } from "@lucide/svelte";
   import { getState, moveCard, moveCardToFolder, saveCurrentTabConfig } from "../stores/appState.svelte";
   import SnippetCard from "./SnippetCard.svelte";
   import AddSnippetCard from "./AddSnippetCard.svelte";
@@ -154,6 +154,18 @@
   }
 </script>
 
+{#if appState.activeTab?.unreadable?.length}
+  <p class="unreadable" data-testid="tab-unreadable">
+    <TriangleAlert size={16} />
+    <span>
+      {t.tabs.unreadable}:
+      {appState.activeTab.unreadable
+        .map((path) => path || appState.activeTab?.path)
+        .join(", ")}
+    </span>
+  </p>
+{/if}
+
 {#if appState.filteredCards.length > 0}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div 
@@ -217,6 +229,16 @@
 {/if}
 
 <style>
+  .unreadable {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-4) var(--space-4) 0;
+    color: var(--color-danger);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
   .empty-add-container {
     display: flex;
     flex-direction: column;

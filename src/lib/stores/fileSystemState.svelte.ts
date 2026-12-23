@@ -14,6 +14,7 @@ import {
   NameTakenError,
   NoTrashError,
 } from "../services/configFile";
+import { isUnreadable } from "../services/tabContents";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
@@ -275,7 +276,15 @@ async function refreshTabs(): Promise<void> {
     `refreshTabs: oldActivePath=${oldActivePath}, oldActiveIndex=${oldActiveIndex}`,
   );
 
-  const loadedTabs = await getFSService().readDirectory();
+  let loadedTabs: Tab[];
+  try {
+    loadedTabs = await getFSService().readDirectory();
+  } catch (err) {
+    // Сама тека недоступна. Те, що вже на екрані, лишається.
+    report("Root folder is unreadable", err, "Не вдалося прочитати папку!");
+    return;
+  }
+  reportUnreadable(loadedTabs);
 
   for (const tab of loadedTabs) {
     await reconcileTabMetadata(tab);
@@ -321,6 +330,18 @@ async function refreshTabs(): Promise<void> {
   }
 }
 
+/** Коротко, на старті. Повний перелік показує сама вкладка. */
+function reportUnreadable(loadedTabs: Tab[]): void {
+  const paths = loadedTabs.flatMap((tab) =>
+    (tab.unreadable ?? []).map((path) =>
+      tab.path === "__root__" ? path : path ? `${tab.path}/${path}` : tab.path,
+    ),
+  );
+  if (paths.length === 0) return;
+  const more = paths.length > 2 ? ` та ще ${paths.length - 2}` : "";
+  uiState.showToast(`Не прочитано: ${paths.slice(0, 2).join(", ")}${more}`);
+}
+
 async function reconcileTabMetadata(tab: Tab): Promise<void> {
   try {
     await editConfigs([tab.path], (configs) =>
@@ -339,7 +360,9 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
   if (config.cards && Object.keys(config.cards).length > 0) {
     const diskFileKeys = new Set(tab.cards.map(getCardKey));
     const configKeys = Object.keys(config.cards);
-    const orphanedKeys = configKeys.filter((k) => !diskFileKeys.has(k));
+    const orphanedKeys = configKeys.filter(
+      (k) => !diskFileKeys.has(k) && !isUnreadable(tab, k),
+    );
 
     if (orphanedKeys.length > 0) {
       const unrecognizedCards = tab.cards.filter(
@@ -460,7 +483,13 @@ async function saveTabConfig(tab: Tab): Promise<boolean> {
       config.tab ??= {};
 
       const real = tab.cards.filter((card) => !card.isNewMock);
-      config.tab.order = real.map(getCardKey);
+      const order = real.map(getCardKey);
+      // Непрочитане лишається на своєму місці: картки немає, а файл є.
+      config.tab.order?.forEach((key, at) => {
+        if (isUnreadable(tab, key) && !order.includes(key))
+          order.splice(at, 0, key);
+      });
+      config.tab.order = order;
 
       for (const card of real) {
         // Файлу немає: запис про нього — єдине, за чим його впізнають, коли
@@ -534,7 +563,13 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
       );
       let finalFileName = `${fileNameBase}.txt`;
       let version = 1;
-      while (existingFileNames.has(finalFileName.toLowerCase())) {
+      // Питаємо й диск: файл міг зʼявитися щойно або не прочитатися.
+      while (
+        existingFileNames.has(finalFileName.toLowerCase()) ||
+        (await getFSService().exists(
+          inDirectory(folderPath(tab, card.subfolder), finalFileName),
+        ))
+      ) {
         version++;
         finalFileName = `${fileNameBase}_v${version}.txt`;
       }
@@ -964,6 +999,8 @@ async function duplicateTab(tab: Tab): Promise<void> {
   const fs = getFSService();
   let created: string | null = null;
   try {
+    // Копія без непрочитаного виглядала б повною.
+    if (tab.unreadable?.length) throw new Error("tab has unreadable files");
     await flushPendingSaves();
     const config = await fs.readConfig(tab.path);
     const newPath = await freeName(fs, "__root__", `${tab.path}_copy`);

@@ -58,6 +58,7 @@ export const uk = {
     settings: "Налаштувати вкладку",
     empty: "Ця вкладка порожня",
     emptyHint: "Додайте .txt або .md файли в цю папку",
+    unreadable: "Не вдалося прочитати",
     displayName: "Відображувана назва",
     dirName: "Ім'я папки",
     icon: "Іконка",
