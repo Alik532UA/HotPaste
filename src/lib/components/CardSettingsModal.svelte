@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getState, closeSettings, updateCardSettings, renamePhysicalFile, openIconPicker, openHotkeyPicker } from "../stores/appState.svelte";
+  import { getState, closeSettings, saveCardSettings, openIconPicker, openHotkeyPicker } from "../stores/appState.svelte";
   import { Settings, Search, Keyboard, X as CloseIcon, Type, FileText, Palette, Eye, AlertCircle, ChevronRight, Check, Plus, MousePointer2 } from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
   import Input from "./ui/Input.svelte";
@@ -71,18 +71,14 @@
   async function handleSave() {
     if (card) {
       try {
-        if (fileName && fileName !== card.fileName) {
-          await renamePhysicalFile(card, fileName);
-        }
-
-        await updateCardSettings(card, {
+        await saveCardSettings(card, {
           displayName: displayName || null,
           hotkey: hotkey || "",
           icon: icon || null,
           color: color || null,
           borderColor: borderColor || null,
           confirmCount: confirmCount || 1,
-        } as any);
+        }, fileName);
         closeSettings();
       } catch (error) {
         logService.error('CardSettings', `Failed to save card settings: ${error}`);

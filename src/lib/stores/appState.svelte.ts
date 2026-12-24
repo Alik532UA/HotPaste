@@ -228,6 +228,7 @@ export const createNewTab = fsState.createNewTab;
 export const deleteTab = fsState.deleteTab;
 export const renamePhysicalTab = fsState.renamePhysicalTab;
 export const updateTabSettings = fsState.updateTabSettings;
+export const saveTabSettings = fsState.saveTabSettings;
 export const updateTabAssignment = fsState.updateTabAssignment;
 export const duplicateTab = fsState.duplicateTab;
 export const moveTab = fsState.moveTab;
@@ -242,6 +243,7 @@ export const updateCardHotkey = fsState.updateCardHotkey;
 export const resetCardHotkeyToDefault = fsState.resetCardHotkeyToDefault;
 export const resolveHotkeyConflict = fsState.resolveHotkeyConflict;
 export const updateCardSettings = fsState.updateCardSettings;
+export const saveCardSettings = fsState.saveCardSettings;
 export const copyCard = fsState.copyCard;
 
 // Batch Actions

@@ -377,6 +377,43 @@ describe("файл перейменували поза застосунком", 
   });
 });
 
+describe("нова назва разом із налаштуваннями", () => {
+  it("вкладка", async () => {
+    await open({ "a/1.txt": "1", "b/2.txt": "2" });
+    await fsState.saveTabSettings(
+      tab("a"),
+      { displayName: "Робота", icon: "Star", color: "red" },
+      "c",
+    );
+    expect(world.disk.text("c/1.txt")).toBe("1");
+    expect(world.disk.files().filter((f) => f.startsWith("a/"))).toEqual([]);
+    const saved = { displayName: "Робота", icon: "Star", color: "red" };
+    expect(tab("c")).toMatchObject(saved);
+    expect(configOf("c").tab).toMatchObject(saved);
+    const root = JSON.parse(world.disk.text(CONFIG)!) as HotPasteConfig;
+    expect(Object.keys(root.tabs!)).toEqual(["c"]);
+  });
+
+  it("зайнята назва вкладки не губить решти", async () => {
+    await open({ "a/1.txt": "1", "b/2.txt": "2" });
+    await fsState.saveTabSettings(tab("a"), { icon: "Star" }, "b");
+    expect(toasts.at(-1)).toContain("уже є");
+    await fsState.refreshTabs();
+    expect(tab("a").icon).toBe("Star");
+  });
+
+  it("картка", async () => {
+    await open({ "a/1.txt": "1" });
+    await fsState.saveCardSettings(
+      card("a/1.txt"),
+      { displayName: "Адреса", color: "red" },
+      "9.txt",
+    );
+    expect(card("a/9.txt")).toMatchObject({ name: "Адреса", color: "red" });
+    expect(configOf("a").cards).toMatchObject({ "9.txt": { color: "red" } });
+  });
+});
+
 describe("службові теки", () => {
   it("старі записи про файли в них не стають зниклими картками", async () => {
     const entry = {

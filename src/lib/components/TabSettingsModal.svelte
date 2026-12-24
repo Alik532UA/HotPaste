@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getState, closeTabSettings, updateTabSettings, renamePhysicalTab, openIconPicker } from "../stores/appState.svelte";
+  import { getState, closeTabSettings, saveTabSettings, openIconPicker } from "../stores/appState.svelte";
   import { Layout, Type, Keyboard, Search } from "@lucide/svelte";
   import * as LucideIcons from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
@@ -54,19 +54,13 @@
 
   async function handleSave() {
     if (tab) {
-      // 1. Rename physical directory if changed
-      if (path && path !== tab.path && tab.path !== '__root__') {
-        await renamePhysicalTab(tab, path);
-      }
-
-      // 2. Update metadata
-      await updateTabSettings(tab, {
+      await saveTabSettings(tab, {
         displayName: displayName || null,
         icon: icon || null,
         color: color || null,
         type: type,
         keyboardLayout: type === 'keyboard' ? keyboardLayout : undefined,
-      });
+      }, path);
       closeTabSettings();
     }
   }

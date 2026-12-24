@@ -101,6 +101,7 @@ export const fsState = {
   createNewTab,
   deleteTab,
   renamePhysicalTab,
+  saveTabSettings,
   updateTabSettings,
   updateTabAssignment,
   duplicateTab,
@@ -114,6 +115,7 @@ export const fsState = {
   updateCardHotkey,
   resetCardHotkeyToDefault,
   resolveHotkeyConflict,
+  saveCardSettings,
   updateCardSettings,
   copyCard,
   openTabInExplorer: (tab: Tab) => getFSService().openExplorer(tab.path),
@@ -985,10 +987,34 @@ async function renamePhysicalTab(tab: Tab, newDirName: string): Promise<void> {
   }
 }
 
+/**
+ * Вікно налаштувань: нова назва теки разом з рештою. Назва — ОСТАННЬОЮ: після
+ * неї список перечитано, і `tab` указує на теку, якої вже немає.
+ */
+async function saveTabSettings(
+  tab: Tab,
+  settings: Partial<Tab>,
+  dirName: string,
+): Promise<void> {
+  if (await updateTabSettings(tab, settings))
+    await renamePhysicalTab(tab, dirName);
+}
+
+/** Те саме для картки. */
+async function saveCardSettings(
+  card: Card,
+  settings: Partial<Card>,
+  fileName: string,
+): Promise<void> {
+  if (await updateCardSettings(card, settings))
+    await renamePhysicalFile(card, fileName);
+}
+
+/** `false` — не записано, і людині про це вже сказано. */
 async function updateTabSettings(
   tab: Tab,
   settings: Partial<Tab>,
-): Promise<void> {
+): Promise<boolean> {
   Object.assign(tab, settings);
   if (settings.displayName === "") tab.displayName = null;
   tab.name = tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
@@ -1006,8 +1032,10 @@ async function updateTabSettings(
     });
 
     uiState.showToast(`Налаштування вкладки збережено`);
+    return true;
   } catch (err) {
     report("Failed to save tab settings", err, "Налаштування не збережено!");
+    return false;
   }
 }
 
@@ -1248,12 +1276,13 @@ async function resolveHotkeyConflict(selectedCard: Card): Promise<void> {
 async function updateCardSettings(
   card: Card,
   settings: Partial<Card>,
-): Promise<void> {
+): Promise<boolean> {
   Object.assign(card, settings);
   if (settings.displayName === "") card.displayName = null;
   card.name = card.displayName || card.fileName;
-  if (await saveCurrentTabConfig())
-    uiState.showToast(`Налаштування збережено: ${card.name}`);
+  const saved = await saveCurrentTabConfig();
+  if (saved) uiState.showToast(`Налаштування збережено: ${card.name}`);
+  return saved;
 }
 
 async function copyCard(card: Card): Promise<void> {
