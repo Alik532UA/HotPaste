@@ -54,6 +54,7 @@ const modals = $state({
   } | null,
   settingsCard: null as Card | null,
   settingsTab: null as Tab | null,
+  globalSettings: false,
   hotkeyPicker: null as {
     card: Card;
     onSelect?: (code: string) => void;
@@ -138,6 +139,9 @@ export const uiState = {
   get activeSettingsTab() {
     return modals.settingsTab;
   },
+  get isGlobalSettingsOpen() {
+    return modals.globalSettings;
+  },
   get activeHotkeyPicker() {
     return modals.hotkeyPicker;
   },
@@ -183,6 +187,8 @@ export const uiState = {
   closeSettings,
   openTabSettings,
   closeTabSettings,
+  openGlobalSettings,
+  closeGlobalSettings,
   openHotkeyPicker,
   closeHotkeyPicker,
   closeHotkeyConflict,
@@ -460,6 +466,14 @@ function openTabSettings(tab: Tab): void {
 
 function closeTabSettings(): void {
   modals.settingsTab = null;
+}
+
+function openGlobalSettings(): void {
+  modals.globalSettings = true;
+}
+
+function closeGlobalSettings(): void {
+  modals.globalSettings = false;
 }
 
 function openHotkeyPicker(card: Card, onSelect?: (code: string) => void): void {

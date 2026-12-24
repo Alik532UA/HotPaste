@@ -37,18 +37,9 @@
     USA: usaIcon,
   };
 
-  let isOpen = $state(false);
   let isClearing = $state(false);
   let isRecordingHotkey = $state(false);
   let activeTab = $state("appearance");
-
-  export function open() {
-    isOpen = true;
-  }
-
-  export function close() {
-    isOpen = false;
-  }
 
   const settingsTabs = [
     { id: "appearance", label: "Вигляд", icon: Layout },
@@ -109,7 +100,7 @@
   }
 </script>
 
-<BaseModal {isOpen} onClose={close} title={t.common.settings}>
+<BaseModal isOpen={uiState.isGlobalSettingsOpen} onClose={uiState.closeGlobalSettings} title={t.common.settings}>
   <div class="settings-content">
     <!-- Tab Navigation -->
     <div class="settings-tabs">
@@ -392,7 +383,7 @@
       <span class="version-tag">v{__APP_VERSION__}</span>
       <button
         class="primary-btn"
-        onclick={close}
+        onclick={uiState.closeGlobalSettings}
         data-testid="btn-save-settings"
       >
         {t.common.save}

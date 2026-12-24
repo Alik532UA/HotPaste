@@ -20,12 +20,17 @@ vi.mock("../utils/runtime", () => ({ isTauri: () => world.isTauri }));
 
 import { fsState } from "./fileSystemState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
+import { uiState } from "./uiState.svelte";
 
 const settled = () => new Promise((done) => setTimeout(done, 0));
 
 function pressEscape() {
+  return press("Escape");
+}
+
+function press(code: string) {
   const event = {
-    code: "Escape",
+    code,
     target: null,
     defaultPrevented: false,
     preventDefault: vi.fn(),
@@ -63,5 +68,20 @@ describe("Escape", () => {
     await settled();
     expect(world.invoke).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe("відкриті «Налаштування»", () => {
+  it("клавіші застосунку не діють, доки вікно не закрито", async () => {
+    uiState.openGlobalSettings();
+    expect(press("KeyQ").preventDefault).not.toHaveBeenCalled();
+    pressEscape();
+    await settled();
+    expect(world.invoke).not.toHaveBeenCalled();
+
+    uiState.closeGlobalSettings();
+    pressEscape();
+    await settled();
+    expect(world.invoke).toHaveBeenCalledWith("hide_window");
   });
 });

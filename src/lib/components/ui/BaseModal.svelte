@@ -29,6 +29,8 @@
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && isOpen) {
+      // Escape уже використано: інакше він сховав би ще й сам застосунок.
+      e.preventDefault();
       onClose();
     }
   }

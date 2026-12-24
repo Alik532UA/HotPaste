@@ -194,6 +194,7 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     uiState.editingCardPath ||
     uiState.activeSettingsCard ||
     uiState.activeSettingsTab ||
+    uiState.isGlobalSettingsOpen ||
     uiState.activeHotkeyPicker ||
     uiState.activeHotkeyConflict ||
     uiState.activeIconPicker ||

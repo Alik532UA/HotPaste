@@ -76,7 +76,6 @@
 
   const appState = getState();
 
-  let globalSettingsModal = $state<ReturnType<typeof GlobalSettingsModal>>();
   let headerContentRef = $state<HTMLElement | null>(null);
   let headerLeftRef = $state<HTMLElement | null>(null);
   let headerRightRef = $state<HTMLElement | null>(null);
@@ -437,7 +436,7 @@
               </button>
               <button
                 class="icon-btn"
-                onclick={() => globalSettingsModal?.open()}
+                onclick={uiState.openGlobalSettings}
                 title={t.common.settings}
                 data-testid="btn-global-settings"
               >
@@ -483,7 +482,7 @@
 <IconPickerModal />
 <ActionConfirmationModal />
 <PromptModal />
-<GlobalSettingsModal bind:this={globalSettingsModal} />
+<GlobalSettingsModal />
 <DebugListener />
 <UpdateModal />
 <ReloadPrompt />
