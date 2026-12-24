@@ -1277,7 +1277,15 @@ async function updateCardSettings(
   card: Card,
   settings: Partial<Card>,
 ): Promise<boolean> {
+  const newHotkey =
+    settings.hotkey !== undefined && settings.hotkey !== card.hotkey;
   Object.assign(card, settings);
+  if (newHotkey) {
+    card.isCustomHotkey = true;
+    card.isHotkeyConflicting = false;
+    // Автоматичні клавіші решти карток не мусять збігтися з обраною.
+    if (fsState.activeTab) autoAssignHotkeys(fsState.activeTab);
+  }
   if (settings.displayName === "") card.displayName = null;
   card.name = card.displayName || card.fileName;
   const saved = await saveCurrentTabConfig();

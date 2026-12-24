@@ -414,6 +414,22 @@ describe("нова назва разом із налаштуваннями", () 
   });
 });
 
+describe("клавіша з вікна налаштувань картки", () => {
+  it.each(["KeyZ", ""])("«%s» переживає перечитування", async (hotkey) => {
+    await open({ "a/1.txt": "1", "a/2.txt": "2" });
+    await fsState.saveCardSettings(card("a/1.txt"), { hotkey }, "1.txt");
+    await fsState.refreshTabs();
+    expect(card("a/1.txt").hotkey).toBe(hotkey);
+  });
+
+  it("незмінена автоматична клавіша не закріплюється", async () => {
+    await open({ "a/1.txt": "1" });
+    const { hotkey } = card("a/1.txt");
+    await fsState.saveCardSettings(card("a/1.txt"), { hotkey }, "1.txt");
+    expect(configOf("a").cards?.["1.txt"].hotkey).toBeUndefined();
+  });
+});
+
 describe("службові теки", () => {
   it("старі записи про файли в них не стають зниклими картками", async () => {
     const entry = {
