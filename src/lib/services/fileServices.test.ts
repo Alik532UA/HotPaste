@@ -237,15 +237,20 @@ describe.each(["tauri", "browser"] as const)("файлова служба: %s", 
 describe.each(["tauri", "browser"] as const)("не UTF-8: %s", (kind) => {
   /** «Привіт» у windows-1251. */
   const cp1251 = new Uint8Array([0xcf, 0xf0, 0xe8, 0xe2, 0xb3, 0xf2]);
+  const unknown = new Uint8Array([0xff, 0x00, 0x81]);
 
-  it("картка позначена, а звичайна — ні", async () => {
+  it("windows-1251 читається, невідоме — лише для читання", async () => {
     const fs = await service(kind, {
-      "a/old.txt": cp1251,
-      "a/x.txt": "Привіт",
+      "a/1.txt": cp1251,
+      "a/2.txt": "Привіт",
+      "a/3.txt": unknown,
     });
     const [{ cards }] = await fs.readDirectory();
-    const flags = Object.fromEntries(cards.map((c) => [c.fileName, c.notUtf8]));
-    expect(flags).toEqual({ "old.txt": true, "x.txt": undefined });
+    expect(
+      Object.fromEntries(
+        cards.map((c) => [c.fileName, c.notUtf8 ? "readonly" : c.content]),
+      ),
+    ).toEqual({ "1.txt": "Привіт", "2.txt": "Привіт", "3.txt": "readonly" });
   });
 
   it("перейменування, копія й перенесення лишають ті самі байти", async () => {

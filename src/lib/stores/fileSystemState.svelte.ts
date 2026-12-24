@@ -27,7 +27,7 @@ import {
   isServiceFolder,
   isUnreadable,
 } from "../services/tabContents";
-import { NotUtf8Error } from "../services/textEncoding";
+import { encodeForCard } from "../services/textEncoding";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
@@ -580,7 +580,8 @@ function debouncedSaveTabConfig(tab: Tab): void {
 
 async function saveCard(card: Card, newContent: string): Promise<void> {
   try {
-    if (card.notUtf8) throw new NotUtf8Error(card.fileName);
+    // Спершу: непридатний для цього файлу текст не мусить нічого зачепити.
+    const data = encodeForCard(card, newContent);
     let isNewCard = false;
     if (card.isNewMock || !card.filePath || card.filePath.startsWith("new-")) {
       isNewCard = true;
@@ -654,7 +655,7 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
       }
     }
 
-    await getFSService().writeFile(card.filePath, newContent);
+    await getFSService().writeFile(card.filePath, data);
     card.strikethrough = remapStrikethrough(
       card.content,
       newContent,

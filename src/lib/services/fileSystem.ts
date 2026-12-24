@@ -82,7 +82,8 @@ export interface FileStamp {
 }
 
 /** Прочитаний файл картки. */
-export type CardFile = Pick<Card, "content" | "notUtf8"> & FileStamp;
+export type CardFile = Pick<Card, "content" | "encoding" | "notUtf8"> &
+  FileStamp;
 
 export type RestoreState = "granted" | "needs-gesture" | "none";
 

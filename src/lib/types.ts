@@ -41,7 +41,9 @@ export interface Card {
   isHotkeyConflicting?: boolean;
   /** Flag indicating the file was not found on disk during last scan */
   isMissing?: boolean;
-  /** The file is not UTF-8: saving would destroy its text */
+  /** Encoding to write the file back in; undefined = UTF-8 */
+  encoding?: "windows-1251";
+  /** Unknown or unsupported encoding: the file is read-only */
   notUtf8?: boolean;
   /** Internal flag for newly created unsaved cards */
   isNewMock?: boolean;

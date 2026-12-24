@@ -545,11 +545,36 @@ describe("зниклі файли", () => {
 });
 
 describe("не UTF-8", () => {
-  it("збереження відмовляє й не чіпає файлу", async () => {
-    const bytes = new Uint8Array([0xcf, 0xf0, 0xe8]);
+  async function openBytes(bytes: Uint8Array) {
     world.disk = new FakeDisk({ "a/1.txt": bytes });
     uiState.selectTab(0, 0);
     await fsState.refreshTabs();
+  }
+
+  it("windows-1251 зберігається у windows-1251", async () => {
+    await openBytes(new Uint8Array([0xe4, 0xb3, 0xec])); // дім
+    await fsState.saveCard(card("a/1.txt"), "дім і дім");
+    expect(world.disk.bytes("a/1.txt")).toEqual(
+      new Uint8Array([0xe4, 0xb3, 0xec, 0x20, 0xb3, 0x20, 0xe4, 0xb3, 0xec]),
+    );
+    await fsState.refreshTabs();
+    expect(card("a/1.txt").content).toBe("дім і дім");
+    expect(errors).toEqual([]);
+  });
+
+  it("знак, якого там немає, — відмова, файл цілий", async () => {
+    const bytes = new Uint8Array([0xe4, 0xb3, 0xec]);
+    await openBytes(bytes);
+    await expect(fsState.saveCard(card("a/1.txt"), "дім 😀")).rejects.toThrow(
+      "😀",
+    );
+    expect(world.disk.bytes("a/1.txt")).toEqual(bytes);
+    expect(card("a/1.txt").content).toBe("дім");
+  });
+
+  it("збереження невідомого кодування відмовляє й не чіпає файлу", async () => {
+    const bytes = new Uint8Array([0xff, 0x00, 0x81]);
+    await openBytes(bytes);
     await expect(fsState.saveCard(card("a/1.txt"), "нове")).rejects.toThrow();
     expect(world.disk.bytes("a/1.txt")).toEqual(bytes);
     expect(toasts.at(-1)).toContain("не в UTF-8");
