@@ -9,7 +9,7 @@ import { logService } from "../services/logService.svelte";
 import { isTabHotkey, isCardHotkey, TAB_CODES } from "../utils/keyboardLayout";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { hideAppWindow } from "../services/appWindow";
 import type { Card } from "../types";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
 
@@ -111,9 +111,7 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
           return;
         }
         // Hide window after successful launch (like Start Menu)
-        invoke("hide_window").catch(() => {
-          getCurrentWindow().hide();
-        });
+        void hideAppWindow();
       };
 
       if (confirmCount > 1) {
@@ -221,10 +219,9 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   if (event.code === "Escape") {
+    if (!isTauriRuntime()) return;
     event.preventDefault();
-    invoke("hide_window").catch(() => {
-      getCurrentWindow().hide();
-    });
+    void hideAppWindow();
     return;
   }
 

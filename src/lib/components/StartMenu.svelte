@@ -8,7 +8,7 @@
   import { fsState } from "../stores/fileSystemState.svelte";
   import { uiState } from "../stores/uiState.svelte";
   import { copyCardByHotkey } from "../stores/appState.svelte";
-  import { logService } from "../services/logService.svelte";
+  import { hideAppWindow } from "../services/appWindow";
   import IconRenderer from "./ui/IconRenderer.svelte";
 
   // Keyboard layout metadata
@@ -259,7 +259,7 @@
 
   async function handleKeyClick(key: KeyInfo) {
     if (["Escape", "Enter", "Space"].includes(key.code)) {
-      await handleHide();
+      await hideAppWindow();
       return;
     }
 
@@ -352,22 +352,6 @@
     if (index !== null) return fsState.tabs[index];
     return null;
   }
-
-  async function handleHide() {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("hide_window");
-    } catch (err) {
-      logService.error('StartMenu', `Failed to hide window via command: ${err}`);
-      try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        getCurrentWindow().hide();
-      } catch (innerErr) {
-        logService.error('StartMenu', `Failed to hide window via JS API: ${innerErr}`);
-      }
-    }
-  }
-
 </script>
 
 {#snippet renderKey(key: KeyInfo)}
