@@ -117,7 +117,7 @@ class AdaptiveHeader {
       const measurements: Record<string, { full: number; compact: number }> =
         {};
       let fixedWidth = 0;
-      let collapsibleKeys: string[] = [];
+      const collapsibleKeys: string[] = [];
 
       children.forEach((child) => {
         const testId = child.getAttribute("data-testid") || "";
@@ -148,7 +148,7 @@ class AdaptiveHeader {
 
       const calculateTotalWidth = (states: Record<string, boolean>) => {
         let total = fixedWidth;
-        let visibleCount = children.length;
+        const visibleCount = children.length;
 
         // Add widths based on simulated state
         collapsibleKeys.forEach((k) => {
@@ -163,7 +163,6 @@ class AdaptiveHeader {
       };
 
       // Iteratively collapse based on COLLAPSE_ORDER until fits
-      const TOLERANCE = 5;
       for (const key of this.COLLAPSE_ORDER) {
         if (calculateTotalWidth(nextStates) <= availableSpace) break;
         nextStates[key] = true;

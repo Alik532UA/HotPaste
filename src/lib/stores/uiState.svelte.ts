@@ -5,11 +5,7 @@
 import { logService } from "../services/logService.svelte";
 import { configState } from "./configState.svelte";
 import { storage } from "../services/storage";
-import {
-  getHotkeyLabel,
-  TAB_CODES,
-  isTabHotkey,
-} from "../utils/keyboardLayout";
+import { TAB_CODES, isTabHotkey } from "../utils/keyboardLayout";
 import type { Card, ContextMenuTarget, ShortcutInfo, Tab } from "../types";
 
 type CardView = "short" | "full";
@@ -50,7 +46,7 @@ let activeTabIndex = $state(0);
  * Centralized modal state container.
  * Each property is null when the modal is closed.
  */
-let modals = $state({
+const modals = $state({
   contextMenu: null as {
     x: number;
     y: number;

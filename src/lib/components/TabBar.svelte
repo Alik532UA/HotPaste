@@ -2,22 +2,16 @@
   import {
     getState,
     selectTab,
-    openTabSettings,
-    deleteTab,
-    duplicateTab,
     createNewTab,
     moveTab,
     openContextMenu,
-    setSearchQuery,
     toggleSelectionMode,
     saveTabOrder,
     moveCardToTab,
   } from "../stores/appState.svelte";
   import { uiState } from "../stores/uiState.svelte";
-  import { Plus, Search, X, CheckSquare, ChevronDown } from "@lucide/svelte";
-  import * as icons from "@lucide/svelte";
+  import { Plus, CheckSquare, ChevronDown } from "@lucide/svelte";
   import SearchInput from "./ui/SearchInput.svelte";
-  import type { ComponentType } from "svelte";
   import type { Tab } from "../types";
   import { t } from "../i18n";
   import { logService } from "../services/logService.svelte";
@@ -27,15 +21,6 @@
   import { draggable, dropzone, type DragData } from "../utils/dnd";
 
   const appState = getState();
-
-  function handleSearchInput(e: Event) {
-    const target = e.target as HTMLInputElement;
-    setSearchQuery(target.value);
-  }
-
-  function clearSearch() {
-    setSearchQuery("");
-  }
 
   function getTabStyle(tab: Tab) {
     if (!tab.color) return undefined;
@@ -109,7 +94,6 @@
   <div class="tab-bar-container">
     <div class="tab-bar" role="tablist" aria-label={t.app.title}>
       {#each appState.tabs as tab, i (tab.path)}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <button
           class="tab"
           class:active={appState.activeTabIndex === i}

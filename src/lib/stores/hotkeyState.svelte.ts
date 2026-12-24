@@ -27,10 +27,9 @@ export const hotkeyState = {
 
 /** Create a new card from clipboard content automatically */
 async function quickPasteFromClipboard() {
-  let text = "";
+  let text: string;
   try {
     // Determine if running in Tauri environment
-    // @ts-ignore
     const isTauri = isTauriRuntime();
 
     if (isTauri) {

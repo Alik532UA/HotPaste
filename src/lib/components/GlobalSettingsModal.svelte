@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     Settings,
-    X,
     Layout,
     Keyboard,
     Maximize2,

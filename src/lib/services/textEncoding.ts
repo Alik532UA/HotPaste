@@ -100,9 +100,11 @@ const windows1251 = new Map(
  */
 function looksCyrillic(text: string): boolean {
   const letters = text.match(/[а-яёіїєґ]/gi)?.length ?? 0;
+  // eslint-disable-next-line no-control-regex -- це межі ASCII
   const special = text.match(/[^\x00-\x7f]/g)?.length ?? 0;
   return (
     letters > (special * 2) / 3 &&
+    // eslint-disable-next-line no-control-regex -- керівні знаки тут і шукаємо
     !/[\x00-\x08\x0e-\x1f\x7f\x98]/.test(text) &&
     !/[а-яёіїєґ][А-ЯЁІЇЄҐ]/.test(text) &&
     !/[a-z][а-яёіїєґ]|[а-яёіїєґ][a-z]/i.test(text)

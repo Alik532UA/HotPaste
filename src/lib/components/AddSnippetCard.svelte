@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Plus } from "@lucide/svelte";
-  import { startNewCardCreation, getState } from "../stores/appState.svelte";
+  import { startNewCardCreation } from "../stores/appState.svelte";
   import { t } from "../i18n";
 
   interface Props {
@@ -8,7 +8,6 @@
   }
 
   let { subfolder }: Props = $props();
-  const appState = getState();
 
   function handleClick() {
     startNewCardCreation(subfolder === 'Root' ? null : subfolder);

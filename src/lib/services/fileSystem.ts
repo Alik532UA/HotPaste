@@ -2,7 +2,6 @@
  * File System Service — Abstract interface and browser-based implementation.
  */
 
-import { QWERTY_CODES } from "../utils/keyboardLayout";
 import type { Tab, Card, HotPasteConfig } from "../types";
 import { CONFIG_FILENAME } from "../types";
 import {
@@ -568,7 +567,7 @@ class LocalFileSystemService implements IFileSystemService {
   private cleanName(n: string): string {
     const i = n.lastIndexOf(".");
     const w = i >= 0 ? n.slice(0, i) : n;
-    return w.replace(/^\d+[\_\-\s]+/, "") || w;
+    return w.replace(/^\d+[_\-\s]+/, "") || w;
   }
 }
 
@@ -577,7 +576,6 @@ class LocalFileSystemService implements IFileSystemService {
  */
 export function createFileSystemService(): IFileSystemService {
   // Determine if running in Tauri environment
-  // @ts-ignore
   const isTauri = isTauriRuntime();
 
   if (isTauri) {

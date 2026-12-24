@@ -531,6 +531,6 @@ export class TauriFileSystemService implements IFileSystemService {
   private cleanName(n: string): string {
     const i = n.lastIndexOf(".");
     const w = i >= 0 ? n.slice(0, i) : n;
-    return w.replace(/^\d+[\_\-\s]+/, "") || w;
+    return w.replace(/^\d+[_\-\s]+/, "") || w;
   }
 }

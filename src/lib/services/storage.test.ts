@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { storage } from "./storage";
 import { sessionStore } from "./sessionStore";
 
-const PREFIX = "hotpaste_";
 const isString = (value: unknown): value is string => typeof value === "string";
 
 describe("StorageService (STORAGE-NAMESPACE-v10)", () => {

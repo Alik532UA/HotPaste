@@ -1,4 +1,3 @@
-import { TauriFileSystemService } from "../services/tauriFileSystem";
 import { logService } from "../services/logService.svelte";
 import { storage } from "../services/storage";
 import type { ShortcutInfo } from "../types";
@@ -6,8 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-shell";
 import { uiState } from "../stores/uiState.svelte";
 import { isTauri as isTauriRuntime } from "../utils/runtime";
-
-const fs = new TauriFileSystemService();
 
 /**
  * Start Menu State — Manages virtual keyboard assignments and program launching.
@@ -56,7 +53,6 @@ class StartMenuState {
   }
 
   async refreshShortcuts() {
-    // @ts-ignore
     const isTauri = isTauriRuntime();
     if (!isTauri) return;
 
@@ -201,13 +197,11 @@ class StartMenuState {
         );
 
         const iconMap = new Map(results);
-        let updatedCount = 0;
 
         for (const item of chunk) {
           const icon = iconMap.get(item.path);
           if (icon) {
             item.icon = icon;
-            updatedCount++;
           }
         }
       } catch (err) {

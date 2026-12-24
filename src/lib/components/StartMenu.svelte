@@ -1,55 +1,15 @@
 <script lang="ts">
-  import type { Component } from "svelte";
-  import type { LucideProps } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
   import {
     Rocket,
-    Trash2,
-    X,
-    Activity,
-    LayoutGrid,
-    Folder,
-    Search,
-    Monitor,
-    Play,
-    Settings2,
-    Power,
-    RotateCcw,
-    Moon,
-    Zap,
-    Lock,
-    LogOut,
-    Link,
-    Terminal,
   } from "@lucide/svelte";
   import { startMenuState } from "../states/StartMenuState.svelte";
   import { fsState } from "../stores/fileSystemState.svelte";
   import { uiState } from "../stores/uiState.svelte";
   import { copyCardByHotkey } from "../stores/appState.svelte";
-  import type { ShortcutInfo } from "../types";
-  import { t } from "../i18n";
   import { logService } from "../services/logService.svelte";
-  import { isInputFocused, QWERTY_CODES } from "../utils/keyboardLayout";
   import IconRenderer from "./ui/IconRenderer.svelte";
-
-  const LUCIDE_ICONS: Record<string, Component<LucideProps>> = {
-    rocket: Rocket,
-    power: Power,
-    "rotate-ccw": RotateCcw,
-    moon: Moon,
-    zap: Zap,
-    lock: Lock,
-    "log-out": LogOut,
-    link: Link,
-    terminal: Terminal,
-  };
-
-  function getLucideIcon(iconStr: string) {
-    if (!iconStr || !iconStr.startsWith("lucide:")) return Rocket;
-    const name = iconStr.replace("lucide:", "");
-    return LUCIDE_ICONS[name] || Rocket;
-  }
 
   // Keyboard layout metadata
   interface KeyInfo {
@@ -241,7 +201,7 @@
     if (layout.f13_f24) fRowsCount += 1;
     const R = 5 + fRowsCount;
     
-    let uRatio = 0;
+    let uRatio: number;
     
     if (layout.num_lock) {
       // Equation: (15*u + 14*gap) + blockGap + (4*u + 3*gap) = 95
@@ -408,19 +368,6 @@
     }
   }
 
-  async function handleLaunch(keyCode: string) {
-    await startMenuState.launchKey(keyCode);
-    await handleHide();
-  }
-
-  // Debug icon helper with more robust format handling
-  function getIconSrc(icon: string | null | undefined): string {
-    if (!icon) return "";
-    if (icon.startsWith("data:")) return icon;
-    if (icon.startsWith("lucide:")) return ""; // Handled in template
-    // Assume pure base64 if no data prefix
-    return `data:image/png;base64,${icon}`;
-  }
 </script>
 
 {#snippet renderKey(key: KeyInfo)}

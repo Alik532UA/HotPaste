@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     getState,
     handleGlobalKeydown,
@@ -68,7 +68,6 @@
     Settings,
     Zap,
     FolderOpen,
-    MousePointer2,
     Citrus,
     Leaf,
     Ban,

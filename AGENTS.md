@@ -12,7 +12,7 @@
 | `npm run dev:tauri` | настільна версія (потрібен Rust)                |
 | `npm run check`     | типи                                            |
 | `npm test`          | юніт-тести                                      |
-| `npm run lint`      | лише форматування (Prettier); ESLint тут немає  |
+| `npm run lint`      | формат `.ts` (Prettier) і помилки (ESLint)      |
 | `npm run test:e2e`  | Playwright                                      |
 
 Перевірки на Rust: `cargo test --lib` у `src-tauri/`.

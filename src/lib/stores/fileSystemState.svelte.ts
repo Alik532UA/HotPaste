@@ -597,7 +597,7 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
           : suggestedName;
 
       // Generate safe filename: replace special chars with underscores, limit to 64 chars
-      let safeBase = suggestedName
+      const safeBase = suggestedName
         .replace(/[^a-zA-Z0-9а-яА-ЯіїєґІЇЄҐ]/g, "_")
         .replace(/_+/g, "_")
         .replace(/^_|_$/g, "");

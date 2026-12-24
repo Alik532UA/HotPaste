@@ -188,7 +188,6 @@
       {/if}
 
       {#each group.cards as card (card.id)}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="card-wrapper"
           use:draggable={{ data: card, type: 'card', handle: '.drag-handle' }}

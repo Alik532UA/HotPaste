@@ -1,4 +1,3 @@
-import { t } from "../i18n";
 import { storage } from "./storage";
 import { sessionStore } from "./sessionStore";
 import { logService } from "./logService.svelte";

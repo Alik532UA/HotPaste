@@ -2,18 +2,15 @@
   import type { Component } from "svelte";
   import type { LucideProps } from "@lucide/svelte";
   import { getState, closeIconPicker } from "../stores/appState.svelte";
-  import { Search, Smile, Type, X, Upload } from "@lucide/svelte";
+  import { Search, Smile, Upload } from "@lucide/svelte";
   import * as LucideIcons from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
   import SearchInput from "./ui/SearchInput.svelte";
   import { t } from "../i18n";
   import { iconService } from "../services/iconService.svelte";
-  import { isTauri as isTauriRuntime } from '../utils/runtime';
 
   const appState = getState();
   const picker = $derived(appState.activeIconPicker);
-
-  const isTauri = isTauriRuntime();
 
   let searchQuery = $state("");
   let activeTab = $state<"lucide" | "emoji">("lucide");

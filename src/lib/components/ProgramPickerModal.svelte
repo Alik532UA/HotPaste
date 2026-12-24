@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import type { LucideProps } from "@lucide/svelte";
-  import { X, Search, Monitor, Play, Settings2, Power, RotateCcw, Moon, Zap, Lock, LogOut, Link, Terminal, Check, Info, LayoutGrid, List, Trash2, Download, Music, Video, Image, User, Network, PanelsTopLeft, Type, EyeOff, Folder, FolderOpen } from "@lucide/svelte";
-  import { getState, updateTabAssignment, openIconPicker } from "../stores/appState.svelte";
+  import { X, Monitor, Play, Settings2, Power, RotateCcw, Moon, Zap, Lock, LogOut, Link, Terminal, Check, Info, LayoutGrid, List, Trash2, Download, Music, Video, Image, User, Network, PanelsTopLeft, Type, EyeOff, Folder, FolderOpen } from "@lucide/svelte";
+  import { updateTabAssignment, openIconPicker } from "../stores/appState.svelte";
   import SearchInput from "./ui/SearchInput.svelte";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import { t } from "../i18n";

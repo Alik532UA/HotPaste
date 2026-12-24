@@ -1,7 +1,6 @@
 <script lang="ts">
   import { getState, closeTabSettings, saveTabSettings, openIconPicker } from "../stores/appState.svelte";
   import { Layout, Type, Keyboard, Search } from "@lucide/svelte";
-  import * as LucideIcons from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
   import Input from "./ui/Input.svelte";
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";

@@ -138,7 +138,7 @@ export function getState() {
 function getFilteredCards() {
   const query = uiState.searchQuery.trim();
   const filter = uiState.activeSubfolderFilter;
-  let cards = fsState.activeCards;
+  const cards = fsState.activeCards;
 
   // Initial filtering by subfolder if no search query
   if (!query) {

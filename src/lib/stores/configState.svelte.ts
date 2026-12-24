@@ -8,7 +8,7 @@ import { getWinVK } from "../utils/keyboardLayout";
 import { invoke } from "@tauri-apps/api/core";
 import { logService } from "../services/logService.svelte";
 
-let config = $state<AppConfig>(loadConfig());
+const config = $state<AppConfig>(loadConfig());
 
 export const configState = {
   get config() {

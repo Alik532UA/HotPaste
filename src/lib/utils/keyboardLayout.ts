@@ -47,7 +47,6 @@ export function isInputFocused(): boolean {
   // Specifically check for input types that are NOT text-related if needed,
   // but for now, we assume all INPUT should block global hotkeys.
   if (isTextInput) {
-    const type = (activeEl as HTMLInputElement).type?.toLowerCase();
     // Even 'checkbox' or 'range' might be better off blocking global hotkeys
     // to avoid accidental triggers while interacting with UI.
     return true;
@@ -64,8 +63,8 @@ export function getWinVK(hotkey: string): { vk: number; alt: boolean } {
   if (hotkey === "Win") return { vk: 0x5b, alt: false }; // VK_LWIN
   if (hotkey === "Alt+Space") return { vk: 0x20, alt: true }; // Space with Alt
 
-  let vk = 0;
-  let alt = hotkey.includes("Alt+");
+  let vk: number;
+  const alt = hotkey.includes("Alt+");
   const cleanKey = hotkey
     .replace("Alt+", "")
     .replace("Ctrl+", "")

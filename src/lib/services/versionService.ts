@@ -70,7 +70,7 @@ async function checkVersionFile() {
       typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0";
 
     // Отримуємо версію, яку ми вважаємо "поточною" в цьому браузері
-    let localV = storage.get(LOCAL_V_KEY);
+    const localV = storage.get(LOCAL_V_KEY);
 
     // Якщо це перший запуск (немає запису), просто фіксуємо поточну версію як встановлену
     if (!localV) {

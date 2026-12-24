@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createKeySequence, isEditableTarget } from "./keySequence";
+import { createKeySequence } from "./keySequence";
 
 describe("HotPaste keySequence (DEBUGGING-v10 § 3)", () => {
   beforeEach(() => {

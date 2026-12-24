@@ -16,9 +16,8 @@
   } from "../stores/appState.svelte";
   import { logService } from "../services/logService.svelte";
   import { NotUtf8Error } from "../services/textEncoding";
-  import { Edit3, Menu, Copy, FileX, Keyboard, Link, Trash2, Check, Maximize2, Minimize2, GripVertical } from "@lucide/svelte";
+  import { Menu, FileX, Keyboard, Check, Maximize2, Minimize2, GripVertical } from "@lucide/svelte";
   import * as icons from "@lucide/svelte";
-  import type { Component } from "svelte";
   import { renderMarkdown } from "../utils/markdown";
   import { sanitize } from "../utils/sanitizer";
   import { t } from "../i18n";
@@ -146,13 +145,6 @@
 
   /** Hover zone tracking */
   let hoverZone = $state<"action" | "strike" | null>(null);
-
-  /** Dynamic Lucide icon resolution */
-  const LucideIcon = $derived(
-    card.icon && card.icon.length > 2
-      ? ((icons as unknown as Record<string, Component<icons.LucideProps> | undefined>)[card.icon])
-      : null,
-  );
 
   function getCardStyle() {
     const parts = [];
@@ -404,8 +396,6 @@
   </div>
 {:else}
   <!-- Normal card or Ghost Card -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="snippet-card interactive"
     class:flashing={isFlashing}
