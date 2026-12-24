@@ -287,7 +287,7 @@ class StartMenuState {
       const reason =
         typeof err === "string" ? err : String((err as Error)?.message ?? err);
       logService.error("startMenu", `Failed to launch ${shortcut.name}`, err);
-      uiState.showToast(`«${shortcut.name}»: ${reason}`);
+      uiState.showToast(`«${shortcut.name}»: ${reason}`, "error");
     }
   }
 }

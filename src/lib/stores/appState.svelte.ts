@@ -39,6 +39,9 @@ export function getState() {
     get toastMessage() {
       return uiState.toastMessage;
     },
+    get toastKind() {
+      return uiState.toastKind;
+    },
     get toastVisible() {
       return uiState.toastVisible;
     },

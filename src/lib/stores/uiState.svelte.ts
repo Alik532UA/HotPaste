@@ -12,9 +12,13 @@ import {
 } from "../utils/keyboardLayout";
 import type { Card, ShortcutInfo, Tab } from "../types";
 
+/** Помилка не сміє виглядати як «готово». */
+export type ToastKind = "success" | "error";
+
 // --- State ---
 
 let toastMessage = $state("");
+let toastKind = $state<ToastKind>("success");
 let toastVisible = $state(false);
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -77,6 +81,9 @@ let modals = $state({
 export const uiState = {
   get toastMessage() {
     return toastMessage;
+  },
+  get toastKind() {
+    return toastKind;
   },
   get toastVisible() {
     return toastVisible;
@@ -277,13 +284,18 @@ function closeProgramPicker(): void {
   modals.programPicker = null;
 }
 
-function showToast(message: string): void {
+function showToast(message: string, kind: ToastKind = "success"): void {
   if (toastTimeout) clearTimeout(toastTimeout);
   toastMessage = message;
+  toastKind = kind;
   toastVisible = true;
-  toastTimeout = setTimeout(() => {
-    toastVisible = false;
-  }, 1500);
+  // Причину треба встигнути прочитати, а «скопійовано» досить побачити.
+  toastTimeout = setTimeout(
+    () => {
+      toastVisible = false;
+    },
+    kind === "error" ? 4000 : 1500,
+  );
 }
 
 function showFlash(cardPath: string): void {

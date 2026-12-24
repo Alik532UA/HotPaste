@@ -236,7 +236,7 @@ function report(action: string, err: unknown, fallback: string): void {
     err instanceof ConfigUnreadableError ||
     err instanceof NameTakenError ||
     err instanceof ServiceNameError;
-  uiState.showToast(explained ? err.message : fallback);
+  uiState.showToast(explained ? err.message : fallback, "error");
 }
 
 // --- Implementations ---
@@ -374,7 +374,10 @@ function reportUnreadable(loadedTabs: Tab[]): void {
   );
   if (paths.length === 0) return;
   const more = paths.length > 2 ? ` та ще ${paths.length - 2}` : "";
-  uiState.showToast(`Не прочитано: ${paths.slice(0, 2).join(", ")}${more}`);
+  uiState.showToast(
+    `Не прочитано: ${paths.slice(0, 2).join(", ")}${more}`,
+    "error",
+  );
 }
 
 async function reconcileTabMetadata(tab: Tab): Promise<void> {
@@ -670,7 +673,7 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
   } catch (err: any) {
     logService.log("error", "Failed to save card", err);
     const errorMsg = err?.message || String(err);
-    uiState.showToast(`Помилка збереження: ${errorMsg}`);
+    uiState.showToast(`Помилка збереження: ${errorMsg}`, "error");
     throw err;
   }
 }
@@ -741,7 +744,7 @@ async function removeCards(
         removeCards(tab, noTrash, true),
       );
     } else if (removed < cards.length) {
-      uiState.showToast(`Видалено ${removed} з ${cards.length}`);
+      uiState.showToast(`Видалено ${removed} з ${cards.length}`, "error");
     } else {
       uiState.showToast(
         cards.length === 1
@@ -933,7 +936,7 @@ async function createNewTab(
 
 async function deleteTab(tab: Tab): Promise<void> {
   if (tab.path === "__root__") {
-    uiState.showToast("Неможливо видалити кореневу вкладку");
+    uiState.showToast("Неможливо видалити кореневу вкладку", "error");
     return;
   }
 
@@ -1304,7 +1307,7 @@ async function copyCard(card: Card): Promise<void> {
     uiState.showToast(`Скопійовано: ${card.name}`);
   } catch (err) {
     logService.log("error", "Failed to copy card", err);
-    uiState.showToast("Помилка копіювання!");
+    uiState.showToast("Помилка копіювання!", "error");
   }
 }
 

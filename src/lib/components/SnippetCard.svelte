@@ -244,7 +244,7 @@
   function startEditing() {
     if (card.notUtf8) {
       // Сказати до правки, а не коли текст уже набрано.
-      showToast(new NotUtf8Error(card.fileName).message);
+      showToast(new NotUtf8Error(card.fileName).message, "error");
       if (appState.editingCardPath === card.filePath) stopEditingCard();
       return;
     }

@@ -50,6 +50,7 @@ import { uiState } from "./uiState.svelte";
 
 const CONFIG = "_hotpaste.json";
 let toasts: string[];
+let errors: string[];
 
 const configOf = (tab: string): HotPasteConfig =>
   JSON.parse(world.disk.text(`${tab}/${CONFIG}`) ?? "{}");
@@ -81,9 +82,11 @@ async function confirmAll() {
 
 beforeEach(() => {
   toasts = [];
+  errors = [];
   world.invoke = null;
-  vi.spyOn(uiState, "showToast").mockImplementation((text: string) => {
+  vi.spyOn(uiState, "showToast").mockImplementation((text, kind) => {
     toasts.push(text);
+    if (kind === "error") errors.push(text);
   });
 });
 afterEach(() => {
@@ -576,6 +579,16 @@ describe("швидка вставка", () => {
     world.clipboard = () => Promise.reject("немає доступу");
     await hotkeyState.quickPasteFromClipboard();
     expect(toasts).toEqual(["Помилка доступу до буфера обміну"]);
+  });
+});
+
+describe("повідомлення", () => {
+  it("вдала дія — не помилка, а невдала — помилка", async () => {
+    await open({ "a/1.txt": "1", "a/2.txt": "2" });
+    await fsState.renamePhysicalFile(card("a/1.txt"), "9.txt");
+    expect(errors).toEqual([]);
+    await fsState.renamePhysicalFile(card("a/9.txt"), "2.txt");
+    expect(errors).toEqual(["«2.txt» уже є. Оберіть іншу назву"]);
   });
 });
 

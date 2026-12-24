@@ -40,12 +40,12 @@ async function quickPasteFromClipboard() {
     }
   } catch (err) {
     logService.log("error", "Failed to read clipboard", err);
-    uiState.showToast("Помилка доступу до буфера обміну");
+    uiState.showToast("Помилка доступу до буфера обміну", "error");
     return;
   }
 
   if (!text || text.trim() === "") {
-    uiState.showToast("Буфер обміну порожній");
+    uiState.showToast("Буфер обміну порожній", "error");
     return;
   }
 
@@ -108,7 +108,7 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
           // Вікно лишається: сховане забрало б і причину, і спробу ще раз.
           const reason = err instanceof Error ? err.message : String(err);
           logService.error("app", `Failed to launch: ${assignment.path}`, err);
-          uiState.showToast(`«${assignment.name}»: ${reason}`);
+          uiState.showToast(`«${assignment.name}»: ${reason}`, "error");
           return;
         }
         // Hide window after successful launch (like Start Menu)
