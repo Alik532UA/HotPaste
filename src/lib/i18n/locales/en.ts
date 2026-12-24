@@ -148,5 +148,22 @@ export const en = {
     globalHotkeyWin: "Windows Key",
     globalHotkeyAltSpace: "Alt + Space",
     globalHotkeyCustom: "Custom Key",
+    globalHotkeyFailed: "Could not enable this key. Still active:",
+    globalHotkeyNotSet:
+      "Could not enable the global hotkey, the Windows key works instead. Not enabled:",
+    globalHotkeyReset:
+      "The global hotkey is the Windows key again. The previous one could not be typed in other apps:",
+    recorderTitle: "Custom global hotkey",
+    recorderHint:
+      "Press a combination, for example Ctrl + Alt + Q. Esc cancels.",
+    recorderWaiting: "Waiting for keys…",
+    recorderCurrent: "Active now:",
+    recorderProblems: {
+      needsModifier:
+        "Add Ctrl or Alt: without them this key would stop working in every other app.",
+      winKey: "Windows key combinations belong to the system. Use Ctrl or Alt.",
+      reserved: "Other apps need this combination. Choose another one.",
+      unsupported: "This key cannot be used. Choose another one.",
+    },
   },
 };

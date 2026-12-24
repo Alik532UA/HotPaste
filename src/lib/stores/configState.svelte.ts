@@ -5,6 +5,7 @@
 import { DEFAULT_CONFIG, type AppConfig } from "../types";
 import { storage } from "../services/storage";
 import { getWinVK } from "../utils/keyboardLayout";
+import { hotkeyProblem } from "../utils/globalHotkey";
 import { invoke } from "@tauri-apps/api/core";
 import { logService } from "../services/logService.svelte";
 
@@ -51,15 +52,32 @@ export const configState = {
     }
   },
 
-  setTriggerKey(key: string) {
+  /**
+   * Ставить клавішу виклику. `false` — не вийшло, і діє попередня: гак міняє
+   * її лише тоді, коли нова вже стоїть, а налаштування пишуться після нього.
+   */
+  async setTriggerKey(key: string): Promise<boolean> {
+    if (hotkeyProblem(key) || !(await registerTriggerKey(key))) return false;
     config.triggerKey = key;
     saveConfig();
+    return true;
+  },
 
-    // Sync with Tauri hook worker
-    const { vk, alt } = getWinVK(key);
-    invoke("restart_hook_worker_tauri", { vkCode: vk, useAlt: alt }).catch(
-      (e) => logService.error("Config", `Failed to restart hook worker: ${e}`),
-    );
+  /**
+   * Ставить збережену клавішу на старті; Win застосунок уже поставив сам.
+   *
+   * `reset` — збережено те, чого обрати не можна: доти налаштування мовчки
+   * приймали саму літеру, і вона переставала друкуватися в усіх програмах.
+   */
+  async syncTriggerKey(): Promise<"ok" | "reset" | "failed"> {
+    const key = config.triggerKey;
+    if (key === DEFAULT_CONFIG.triggerKey) return "ok";
+    if (hotkeyProblem(key)) {
+      config.triggerKey = DEFAULT_CONFIG.triggerKey;
+      saveConfig();
+      return "reset";
+    }
+    return (await registerTriggerKey(key)) ? "ok" : "failed";
   },
 
   setFontFamily(font: string) {
@@ -82,6 +100,29 @@ export const configState = {
     saveConfig();
   },
 };
+
+let lastRegistration: Promise<unknown> = Promise.resolve();
+
+/** По черзі: дві швидкі зміни не сміють закінчитися першою з них. */
+async function registerTriggerKey(key: string): Promise<boolean> {
+  const { vk, ctrl, alt, shift } = getWinVK(key);
+  const registration = lastRegistration.then(() =>
+    invoke("restart_hook_worker_tauri", {
+      vkCode: vk,
+      useCtrl: ctrl,
+      useAlt: alt,
+      useShift: shift,
+    }),
+  );
+  lastRegistration = registration.catch(() => {});
+  try {
+    await registration;
+    return true;
+  } catch (e) {
+    logService.error("Config", `Failed to restart hook worker: ${e}`);
+    return false;
+  }
+}
 
 function loadConfig(): AppConfig {
   try {

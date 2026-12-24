@@ -52,7 +52,7 @@ use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WindowEvent};
 
 /// Гак клавіатури як окремий процес — точка входу для `--hook-worker`.
-pub use hook::run_hook_worker;
+pub use hook::{run_hook_worker, HotkeyTarget};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

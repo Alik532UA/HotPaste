@@ -51,6 +51,7 @@
   import { createKeySequence } from "./lib/services/keySequence";
   import { debugMode } from "./lib/services/debugMode.svelte";
   import { isTauri as isTauriRuntime } from './lib/utils/runtime';
+  import { hotkeyLabel } from './lib/utils/globalHotkey';
 
   const versionSequence = createKeySequence({
     code: 'KeyV',
@@ -230,9 +231,13 @@
       });
 
       // Sync trigger key on startup
-      if (configState.config.triggerKey !== "Win") {
-        configState.setTriggerKey(configState.config.triggerKey);
-      }
+      const savedKey = hotkeyLabel(configState.config.triggerKey);
+      configState.syncTriggerKey().then((result) => {
+        if (result === "reset")
+          uiState.showToast(`${t.settings.globalHotkeyReset} ${savedKey}`, "error");
+        if (result === "failed")
+          uiState.showToast(`${t.settings.globalHotkeyNotSet} ${savedKey}`, "error");
+      });
 
       // Initial autostart sync
       if (import.meta.env.DEV) {

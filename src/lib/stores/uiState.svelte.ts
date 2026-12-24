@@ -55,8 +55,7 @@ const modals = $state({
   settingsCard: null as Card | null,
   settingsTab: null as Tab | null,
   hotkeyPicker: null as {
-    /** `null` — клавіша виклику застосунку, а не картки. */
-    card: Card | null;
+    card: Card;
     onSelect?: (code: string) => void;
   } | null,
   hotkeyConflict: null as { code: string; cards: Card[] } | null,
@@ -463,10 +462,7 @@ function closeTabSettings(): void {
   modals.settingsTab = null;
 }
 
-function openHotkeyPicker(
-  card: Card | null,
-  onSelect?: (code: string) => void,
-): void {
+function openHotkeyPicker(card: Card, onSelect?: (code: string) => void): void {
   modals.hotkeyPicker = { card, onSelect };
 }
 

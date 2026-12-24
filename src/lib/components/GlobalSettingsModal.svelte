@@ -13,7 +13,6 @@
   } from "@lucide/svelte";
   import { uiState } from "../stores/uiState.svelte";
   import { configState } from "../stores/configState.svelte";
-  import { openHotkeyPicker } from "../stores/appState.svelte";
   import { logService } from "../services/logService.svelte";
   import { theme } from "../states/ThemeState.svelte";
   import { dataService } from "../services/dataService";
@@ -21,6 +20,9 @@
   import { fade } from "svelte/transition";
   import BaseModal from "./ui/BaseModal.svelte";
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";
+  import GlobalHotkeyRecorder from "./GlobalHotkeyRecorder.svelte";
+  import { hotkeyLabel } from "../utils/globalHotkey";
+  import { isTauri } from "../utils/runtime";
 
   // Import SVG icons as raw strings
   import uaIcon from "../../assets/icons/origin/ua.svg?raw";
@@ -37,6 +39,7 @@
 
   let isOpen = $state(false);
   let isClearing = $state(false);
+  let isRecordingHotkey = $state(false);
   let activeTab = $state("appearance");
 
   export function open() {
@@ -96,12 +99,13 @@
     });
   }
 
-  function handleOpenHotkeyPicker() {
-    openHotkeyPicker(null, (code) => {
-      if (code) {
-        configState.setTriggerKey(code);
-      }
-    });
+  async function selectTriggerKey(id: string) {
+    if (id === "custom") {
+      isRecordingHotkey = true;
+    } else if (!(await configState.setTriggerKey(id))) {
+      const current = hotkeyLabel(configState.config.triggerKey);
+      uiState.showToast(`${t.settings.globalHotkeyFailed} ${current}`, "error");
+    }
   }
 </script>
 
@@ -304,6 +308,8 @@
 
         <div class="divider"></div>
 
+        <!-- У браузері глобальної клавіші немає: її ставить гак Windows -->
+        {#if isTauri()}
         <section class="settings-section" data-testid="section-system-hotkey">
           <h3 class="section-title">
             <Zap size={18} />
@@ -320,25 +326,20 @@
                 { id: "custom", label: t.settings.globalHotkeyCustom },
               ]}
               value={["Win", "Alt+Space"].includes(configState.config.triggerKey) ? configState.config.triggerKey : "custom"}
-              onSelect={(id) => {
-                if (id !== "custom") {
-                  configState.setTriggerKey(id);
-                } else {
-                  handleOpenHotkeyPicker();
-                }
-              }}
+              onSelect={selectTriggerKey}
               testId="global-hotkey-preset"
             />
             
             {#if !["Win", "Alt+Space"].includes(configState.config.triggerKey)}
-              <button class="custom-hotkey-btn" onclick={handleOpenHotkeyPicker} data-testid="btn-custom-hotkey-display">
-                {configState.config.triggerKey}
+              <button class="custom-hotkey-btn" onclick={() => (isRecordingHotkey = true)} data-testid="btn-custom-hotkey-display">
+                {hotkeyLabel(configState.config.triggerKey)}
               </button>
             {/if}
           </div>
         </section>
 
         <div class="divider"></div>
+        {/if}
 
         <section class="settings-section" data-testid="section-system-mode-toggle">
           <h3 class="section-title">
@@ -399,6 +400,10 @@
     </div>
   {/snippet}
 </BaseModal>
+
+{#if isRecordingHotkey}
+  <GlobalHotkeyRecorder onClose={() => (isRecordingHotkey = false)} />
+{/if}
 
 <style>
   .footer-content {

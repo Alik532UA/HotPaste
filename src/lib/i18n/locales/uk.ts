@@ -149,5 +149,23 @@ export const uk = {
     globalHotkeyWin: "Клавіша Windows",
     globalHotkeyAltSpace: "Alt + Пробіл",
     globalHotkeyCustom: "Своя клавіша",
+    globalHotkeyFailed: "Не вдалося ввімкнути цю клавішу. Діє попередня:",
+    globalHotkeyNotSet:
+      "Не вдалося ввімкнути глобальну клавішу, діє клавіша Windows. Не ввімкнулася:",
+    globalHotkeyReset:
+      "Глобальною знову є клавіша Windows. Попередня не годиться, бо не друкувалася б в інших програмах:",
+    recorderTitle: "Своя глобальна клавіша",
+    recorderHint:
+      "Натисніть комбінацію, наприклад Ctrl + Alt + Q. Esc — скасувати.",
+    recorderWaiting: "Чекаю на клавіші…",
+    recorderCurrent: "Зараз діє:",
+    recorderProblems: {
+      needsModifier:
+        "Додайте Ctrl або Alt: без них ця клавіша перестала б працювати в усіх інших програмах.",
+      winKey:
+        "Комбінації з клавішею Windows зайняті системою. Візьміть Ctrl або Alt.",
+      reserved: "Ця комбінація потрібна іншим програмам. Оберіть іншу.",
+      unsupported: "Ця клавіша не підходить. Оберіть іншу.",
+    },
   },
 };

@@ -59,19 +59,25 @@ export function isInputFocused(): boolean {
  * Map KeyboardEvent.code or special strings to Windows VK Codes.
  * Used for the low-level keyboard hook.
  */
-export function getWinVK(hotkey: string): { vk: number; alt: boolean } {
-  if (hotkey === "Win") return { vk: 0x5b, alt: false }; // VK_LWIN
-  if (hotkey === "Alt+Space") return { vk: 0x20, alt: true }; // Space with Alt
+export function getWinVK(hotkey: string): {
+  vk: number;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+} {
+  const modifiers = hotkey.split("+");
+  const cleanKey = modifiers.pop() ?? "";
+  const held = {
+    ctrl: modifiers.includes("Ctrl"),
+    alt: modifiers.includes("Alt"),
+    shift: modifiers.includes("Shift"),
+  };
 
   let vk: number;
-  const alt = hotkey.includes("Alt+");
-  const cleanKey = hotkey
-    .replace("Alt+", "")
-    .replace("Ctrl+", "")
-    .replace("Shift+", "");
 
   // Common keys
   const map: Record<string, number> = {
+    Win: 0x5b, // VK_LWIN
     Space: 0x20,
     Enter: 0x0d,
     Escape: 0x1b,
@@ -117,7 +123,7 @@ export function getWinVK(hotkey: string): { vk: number; alt: boolean } {
     vk = map[cleanKey] || 0;
   }
 
-  return { vk, alt };
+  return { vk, ...held };
 }
 
 export const QWERTY_CODES = [...ROW_1, ...ROW_2, ...ROW_3];
