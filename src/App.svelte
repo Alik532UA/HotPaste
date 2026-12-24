@@ -223,7 +223,7 @@
 
       // Clear any pending confirmation when window is hidden
       import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-        getCurrentWindow().listen("tauri://window-visibility-changed", (event: any) => {
+        getCurrentWindow().listen<{ visible?: boolean }>("tauri://window-visibility-changed", (event) => {
           if (event.payload?.visible === false) {
             uiState.closeActionConfirmation();
           }
@@ -317,7 +317,7 @@
                 { id: "full", label: t.app.viewFull },
               ]}
               value={uiState.cardView}
-              onSelect={(id) => setCardView(id as any)}
+              onSelect={(id) => setCardView(id)}
               isCompact={collapsed["view"]}
             />
 
@@ -329,7 +329,7 @@
                 { id: "expanded", label: t.app.densityExpanded },
               ]}
               value={uiState.cardDensity}
-              onSelect={(id) => setCardDensity(id as any)}
+              onSelect={(id) => setCardDensity(id)}
               isCompact={collapsed["density"]}
             />
 
@@ -342,7 +342,7 @@
                 { id: "green", icon: Leaf, label: "Green" },
               ]}
               value={theme.current}
-              onSelect={(id) => theme.set(id as any)}
+              onSelect={(id) => theme.set(id)}
               isCompact={collapsed["theme"]}
             />
 
@@ -353,7 +353,7 @@
                 { id: "en", label: "EN" },
               ]}
               value={language.current}
-              onSelect={(id) => language.set(id as any)}
+              onSelect={(id) => language.set(id)}
               isCompact={collapsed["lang"]}
             />
 
@@ -366,7 +366,7 @@
                 { id: "floating_shapes", icon: Shapes, label: "Shapes" },
               ]}
               value={background.current}
-              onSelect={(id) => background.set(id as any)}
+              onSelect={(id) => background.set(id)}
               isCompact={collapsed["bg-type"]}
             />
 

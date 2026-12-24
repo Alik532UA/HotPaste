@@ -6,7 +6,7 @@
   import CardErrorFallback from "./ui/CardErrorFallback.svelte";
   import { uiState } from "../stores/uiState.svelte";
   import type { Card } from "../types";
-  import { draggable, dropzone } from "../utils/dnd";
+  import { draggable, dropzone, type DragData } from "../utils/dnd";
   import { logService } from "../services/logService.svelte";
   import { t } from "../i18n";
   import { flip } from "svelte/animate";
@@ -55,8 +55,9 @@
     return appState.activeCards.findIndex(c => c.id === card.id);
   }
 
-  function handleMove(fromCard: Card, toCard: Card) {
-    if (!fromCard || !toCard || fromCard.id === toCard.id) return;
+  function handleMove(fromCard: DragData, toCard: DragData) {
+    if (typeof fromCard !== "object" || typeof toCard !== "object") return;
+    if (fromCard.id === toCard.id) return;
     
     const fromIdx = getGlobalIndex(fromCard);
     const toIdx = getGlobalIndex(toCard);
@@ -66,9 +67,9 @@
     }
   }
 
-  function handleDrop(fromData: any, target: Card | string) {
+  function handleDrop(fromData: DragData, target: DragData) {
     // Check if it's a card fromData
-    if (typeof fromData === 'object' && fromData.id) {
+    if (typeof fromData === 'object') {
         if (typeof target === 'string') {
             // Dropped on a folder header
             const folderName = target === 'Root' ? null : target;

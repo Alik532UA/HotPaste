@@ -82,7 +82,7 @@
     } else if (globalPath !== card.filePath && isEditing) {
       // If global state changed to something else, cancel local edit
       // (Unless it's a new mock, which we handle separately)
-      if (!(card as any).isNewMock) {
+      if (!card.isNewMock) {
         logService.log(
           "ui",
           `Effect: cancelling local edit for ${card.name} because global path changed to: ${globalPath}`,
@@ -135,7 +135,7 @@
 
   // Initialize from the prop after mount
   $effect(() => {
-    if ((card as any).isNewMock && !isEditing) {
+    if (card.isNewMock && !isEditing) {
       logService.log(
         "ui",
         `Auto-starting edit for NEW mock card: ${card.filePath}`,
@@ -150,7 +150,7 @@
   /** Dynamic Lucide icon resolution */
   const LucideIcon = $derived(
     card.icon && card.icon.length > 2
-      ? ((icons as unknown as Record<string, Component<any> | undefined>)[card.icon])
+      ? ((icons as unknown as Record<string, Component<icons.LucideProps> | undefined>)[card.icon])
       : null,
   );
 
@@ -263,7 +263,7 @@
     editContent = "";
     stopEditingCard(); // Sync to global state
 
-    if ((card as any).isNewMock) {
+    if (card.isNewMock) {
       const tab = appState.activeTab;
       if (tab) {
         logService.log("ui", `Removing discarded mock: ${card.filePath}`);

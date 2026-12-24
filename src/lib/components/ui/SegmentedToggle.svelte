@@ -1,13 +1,13 @@
-<script lang="ts">
+<script lang="ts" generics="T extends string">
     import type { Component } from 'svelte';
-    import { ChevronDown, Check } from '@lucide/svelte';
+    import { ChevronDown, Check, type LucideProps } from '@lucide/svelte';
     import { fade, fly } from 'svelte/transition';
     import { sanitizeSvg } from '../../security/sanitize';
 
     interface Option {
-        id: string;
+        id: T;
         label: string;
-        icon?: Component<any>;
+        icon?: Component<LucideProps>;
         iconClass?: string;
         fontFamily?: string;
         originIcon?: string;
@@ -16,8 +16,8 @@
     let { id, options, value, onSelect, isCompact = false, testId }: { 
         id: string, 
         options: Option[], 
-        value: string, 
-        onSelect: (id: any) => void,
+        value: T, 
+        onSelect: (id: T) => void,
         isCompact?: boolean,
         testId?: string
     } = $props();
@@ -40,7 +40,7 @@
         }
     }
 
-    function selectOption(id: string) {
+    function selectOption(id: T) {
         // Removed console.log
         onSelect(id);
         isOpen = false;

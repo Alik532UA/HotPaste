@@ -54,9 +54,8 @@ export function createKeySequence(options: {
       if (event.repeat) return false;
 
       // 2. Поля вводу ігноруються (не скидають набране, просто не рахуються)
-      const target = (event as any).composedPath
-        ? (event as any).composedPath()[0]
-        : event.target;
+      const target =
+        "composedPath" in event ? event.composedPath()[0] : event.target;
       if (isEditableTarget(target)) return false;
 
       // Модифікатори

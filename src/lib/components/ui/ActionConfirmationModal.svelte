@@ -64,7 +64,7 @@
         {#if confirmation && confirmation.total > 1}
             <div class="counter-display" data-testid="confirm-counter-display">
                 <span class="remaining" data-testid="confirm-remaining-count">{confirmation?.remaining}</span>
-                <span class="label">{(t.modals as any)?.pressCountLabel || "натискань залишилось"}</span>
+                <span class="label">{t.modals.pressCountLabel}</span>
             </div>
         {/if}
         

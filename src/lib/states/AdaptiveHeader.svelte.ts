@@ -81,8 +81,8 @@ class AdaptiveHeader {
       setTimeout(forceUpdate, 3000),
     ];
 
-    if (typeof document !== "undefined" && (document as any).fonts) {
-      (document as any).fonts.ready.then(forceUpdate);
+    if (typeof document !== "undefined" && document.fonts) {
+      document.fonts.ready.then(forceUpdate);
     }
 
     return () => {

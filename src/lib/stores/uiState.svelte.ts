@@ -10,7 +10,10 @@ import {
   TAB_CODES,
   isTabHotkey,
 } from "../utils/keyboardLayout";
-import type { Card, ShortcutInfo, Tab } from "../types";
+import type { Card, ContextMenuTarget, ShortcutInfo, Tab } from "../types";
+
+type CardView = "short" | "full";
+type CardDensity = "expanded" | "normal" | "compact";
 
 /** Помилка не сміє виглядати як «готово». */
 export type ToastKind = "success" | "error";
@@ -31,11 +34,14 @@ let isSelectionMode = $state(false);
 let isMinimalMode = $state(false);
 let activeSubfolderFilter = $state<string | "all" | "root">("all");
 
-let cardView = $state<"short" | "full">(
-  (storage.get("hp_card_view") as any) || "short",
+let cardView = $state<CardView>(
+  storage.get("hp_card_view") === "full" ? "full" : "short",
 );
-let cardDensity = $state<"expanded" | "normal" | "compact">(
-  (storage.get("hp_card_density") as any) || "normal",
+const savedDensity = storage.get("hp_card_density");
+let cardDensity = $state<CardDensity>(
+  savedDensity === "expanded" || savedDensity === "compact"
+    ? savedDensity
+    : "normal",
 );
 
 let activeTabIndex = $state(0);
@@ -45,11 +51,16 @@ let activeTabIndex = $state(0);
  * Each property is null when the modal is closed.
  */
 let modals = $state({
-  contextMenu: null as { x: number; y: number; card: Card } | null,
+  contextMenu: null as {
+    x: number;
+    y: number;
+    target: ContextMenuTarget;
+  } | null,
   settingsCard: null as Card | null,
   settingsTab: null as Tab | null,
   hotkeyPicker: null as {
-    card: Card;
+    /** `null` — клавіша виклику застосунку, а не картки. */
+    card: Card | null;
     onSelect?: (code: string) => void;
   } | null,
   hotkeyConflict: null as { code: string; cards: Card[] } | null,
@@ -428,8 +439,12 @@ function selectAll(ids: string[]): void {
   selectedCardIds = new Set(ids);
 }
 
-function openContextMenu(x: number, y: number, card: Card): void {
-  modals.contextMenu = { x, y, card };
+function openContextMenu(
+  x: number,
+  y: number,
+  target: ContextMenuTarget,
+): void {
+  modals.contextMenu = { x, y, target };
 }
 
 function closeContextMenu(): void {
@@ -452,7 +467,10 @@ function closeTabSettings(): void {
   modals.settingsTab = null;
 }
 
-function openHotkeyPicker(card: Card, onSelect?: (code: string) => void): void {
+function openHotkeyPicker(
+  card: Card | null,
+  onSelect?: (code: string) => void,
+): void {
   modals.hotkeyPicker = { card, onSelect };
 }
 

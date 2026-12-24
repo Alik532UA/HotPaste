@@ -6,7 +6,7 @@
 
   interface Props {
     card: Card;
-    error: any;
+    error: unknown;
     reset: () => void;
   }
 
@@ -25,7 +25,7 @@
   
   <div class="error-body">
     <p class="error-msg">{t.errors?.rendering || "Rendering error"}</p>
-    {#if error?.message}
+    {#if error instanceof Error}
       <code class="error-details">{error.message}</code>
     {/if}
   </div>

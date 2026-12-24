@@ -24,7 +24,7 @@
   import { flip } from "svelte/animate";
   import IconRenderer from "./ui/IconRenderer.svelte";
 
-  import { draggable, dropzone } from "../utils/dnd";
+  import { draggable, dropzone, type DragData } from "../utils/dnd";
 
   const appState = getState();
 
@@ -43,7 +43,7 @@
   }
 
   /** Drag and Drop logic for tabs and cards */
-  function handleMove(fromData: any, toData: any) {
+  function handleMove(fromData: DragData, toData: DragData) {
     if (typeof fromData === 'number' && typeof toData === 'number') {
         // Tab reordering
         if (appState.tabs[toData].path === "__root__") return;
@@ -51,12 +51,12 @@
     }
   }
 
-  function handleDrop(fromData: any, toData: any) {
+  function handleDrop(fromData: DragData, toData: DragData) {
     if (typeof fromData === 'number' && typeof toData === 'number') {
         // Tab reordering complete
         logService.log('dnd', `TabBar: handleDrop from ${fromData} to ${toData}`);
         saveTabOrder();
-    } else if (typeof fromData === 'object' && fromData.id && typeof toData === 'string') {
+    } else if (typeof fromData === 'object' && typeof toData === 'string') {
         // Card dropped on a tab
         logService.log('dnd', `TabBar: Moving card ${fromData.name} to tab ${toData}`);
         moveCardToTab(fromData, toData);
@@ -66,7 +66,7 @@
   /** Context Menu for Tab */
   function handleContextMenu(e: MouseEvent, tab: Tab) {
     e.preventDefault();
-    openContextMenu(e.clientX, e.clientY, tab as any); 
+    openContextMenu(e.clientX, e.clientY, tab);
   }
 
   function handleTabClick(index: number, tab: Tab) {
@@ -80,7 +80,7 @@
           onSelect: (filter: string | 'all' | 'root') => {
             uiState.setActiveSubfolderFilter(filter);
           }
-        } as any);
+        });
       }
     } else {
       selectTab(index);
@@ -101,7 +101,7 @@
                 if (name) createNewTab(name, 'keyboard');
             });
         }
-    } as any);
+    });
   }
 </script>
 
@@ -123,7 +123,7 @@
           style={getTabStyle(tab)}
           use:draggable={{ data: i, type: 'tab' }}
           use:dropzone={{ type: 'tab', data: i, onMove: handleMove, onDrop: handleDrop }}
-          use:dropzone={tab.type === 'snippets' ? { type: 'card', data: tab.path, onDrop: handleDrop } : null as any}
+          use:dropzone={tab.type === 'snippets' ? { type: 'card', data: tab.path, onDrop: handleDrop } : null}
           animate:flip={{ duration: 250 }}
           data-testid={`tab-button-${tab.path}`}
           data-tab-path={tab.path}

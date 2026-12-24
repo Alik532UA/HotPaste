@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Component } from "svelte";
+  import type { LucideProps } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
   import {
@@ -31,7 +33,7 @@
   import { isInputFocused, QWERTY_CODES } from "../utils/keyboardLayout";
   import IconRenderer from "./ui/IconRenderer.svelte";
 
-  const LUCIDE_ICONS: Record<string, any> = {
+  const LUCIDE_ICONS: Record<string, Component<LucideProps>> = {
     rocket: Rocket,
     power: Power,
     "rotate-ccw": RotateCcw,
@@ -412,13 +414,12 @@
   }
 
   // Debug icon helper with more robust format handling
-  function getIconSrc(icon: any): string {
+  function getIconSrc(icon: string | null | undefined): string {
     if (!icon) return "";
-    const iconStr = String(icon);
-    if (iconStr.startsWith("data:")) return iconStr;
-    if (iconStr.startsWith("lucide:")) return ""; // Handled in template
+    if (icon.startsWith("data:")) return icon;
+    if (icon.startsWith("lucide:")) return ""; // Handled in template
     // Assume pure base64 if no data prefix
-    return `data:image/png;base64,${iconStr}`;
+    return `data:image/png;base64,${icon}`;
   }
 </script>
 

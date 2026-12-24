@@ -3,6 +3,7 @@
   import { X, AlertTriangle } from "@lucide/svelte";
   import { fade, scale } from "svelte/transition";
   import { t } from "../i18n";
+  import type { Card } from "../types";
 
   const appState = getState();
   const conflict = $derived(appState.activeHotkeyConflict);
@@ -10,7 +11,7 @@
   // Safe derived array to prevent null access errors in {#each}
   const conflictCards = $derived(conflict?.cards ?? []);
 
-  function handleSelect(card: any) {
+  function handleSelect(card: Card) {
     resolveHotkeyConflict(card);
   }
 

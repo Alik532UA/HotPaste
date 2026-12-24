@@ -15,7 +15,7 @@
     const key = errorToMessageKey(error);
     const shortKey = key.replace("errors.", "") as keyof typeof t.errors;
     return (
-      (t.errors as any)?.[shortKey] ||
+      t.errors?.[shortKey] ||
       t.errors?.rendering ||
       "Критична помилка додатку"
     );

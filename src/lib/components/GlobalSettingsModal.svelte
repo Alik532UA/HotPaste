@@ -55,15 +55,15 @@
   ];
 
   const modeOptions = [
-    { id: "full", label: t.app.viewFull, icon: Maximize2 },
-    { id: "minimal", label: t.app.viewMinimal, icon: Minimize2 },
+    { id: "full" as const, label: t.app.viewFull, icon: Maximize2 },
+    { id: "minimal" as const, label: t.app.viewMinimal, icon: Minimize2 },
   ];
 
   const themeSelectionOptions = [
-    { id: "dark-gray", label: t.settings.themeDarkGray },
-    { id: "light-gray", label: t.settings.themeLightGray },
-    { id: "orange", label: t.settings.themeOrange },
-    { id: "green", label: t.settings.themeGreen },
+    { id: "dark-gray" as const, label: t.settings.themeDarkGray },
+    { id: "light-gray" as const, label: t.settings.themeLightGray },
+    { id: "orange" as const, label: t.settings.themeOrange },
+    { id: "green" as const, label: t.settings.themeGreen },
   ];
 
   const allFontOptions = [
@@ -98,7 +98,7 @@
   }
 
   function handleOpenHotkeyPicker() {
-    openHotkeyPicker(null as any, (code) => {
+    openHotkeyPicker(null, (code) => {
       if (code) {
         configState.setTriggerKey(code);
       }
@@ -135,7 +135,7 @@
               id="theme-selection"
               options={themeSelectionOptions}
               value={theme.current}
-              onSelect={(id) => theme.set(id as any)}
+              onSelect={(id) => theme.set(id)}
               testId="theme-selection"
             />
           </div>
@@ -157,7 +157,7 @@
               id="default-mode-snippets"
               options={modeOptions}
               value={configState.config.defaultModeSnippets}
-              onSelect={(id) => configState.setDefaultModeSnippets(id as any)}
+              onSelect={(id) => configState.setDefaultModeSnippets(id)}
               testId="default-mode-snippets"
             />
           </div>
@@ -179,7 +179,7 @@
               id="default-mode-keyboard"
               options={modeOptions}
               value={configState.config.defaultModeKeyboard}
-              onSelect={(id) => configState.setDefaultModeKeyboard(id as any)}
+              onSelect={(id) => configState.setDefaultModeKeyboard(id)}
               testId="default-mode-keyboard"
             />
           </div>
@@ -357,7 +357,7 @@
                 { id: "f11", label: t.settings.modeToggleOnlyF11 },
               ]}
               value={configState.config.toggleModeHotkey}
-              onSelect={(id) => configState.setToggleModeHotkey(id as any)}
+              onSelect={(id) => configState.setToggleModeHotkey(id)}
               testId="mode-toggle-hotkey"
             />
           </div>

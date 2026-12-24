@@ -5,7 +5,8 @@ import type { HotPasteConfig } from "../types";
 const world = vi.hoisted(() => ({
   disk: null as unknown as FakeDisk,
   clipboard: async (): Promise<string> => "",
-  invoke: null as null | ((command: string, args: any) => Promise<unknown>),
+  invoke: null as
+    null | ((command: string, args: { path: string }) => Promise<unknown>),
 }));
 
 vi.mock("@tauri-apps/plugin-fs", () =>
@@ -22,7 +23,13 @@ vi.mock("@tauri-apps/plugin-fs", () =>
       "remove",
     ].map((name) => [
       name,
-      (...args: unknown[]) => (world.disk.plugin as any)[name](...args),
+      (...args: unknown[]) =>
+        (
+          world.disk.plugin as unknown as Record<
+            string,
+            (...args: unknown[]) => unknown
+          >
+        )[name](...args),
     ]),
   ),
 );
@@ -31,7 +38,7 @@ vi.mock("@tauri-apps/api/path", () => ({
   join: async (...parts: string[]) => parts.join("/"),
 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: (command: string, args: any) =>
+  invoke: (command: string, args: { path: string }) =>
     world.invoke
       ? world.invoke(command, args)
       : world.disk.invoke(command, args),
@@ -122,7 +129,7 @@ describe("порядок карток", () => {
     await open({
       "a/x/1.txt": "1",
       "a/x/2.txt": "2",
-      [`a/${CONFIG}`]: json({ tab: { order: ["2.txt", "1.txt"] } } as any),
+      [`a/${CONFIG}`]: json({ tab: { order: ["2.txt", "1.txt"] } }),
     });
     expect(tab("a").cards.map((c) => c.fileName)).toEqual(["2.txt", "1.txt"]);
   });
@@ -161,7 +168,7 @@ describe("дії з файлами", () => {
     await open({
       "a/1.txt": "1",
       "a/sub/1.txt": "чужий",
-      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } } as any),
+      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } }),
     });
     await fsState.moveCardToFolder(card("a/1.txt"), "sub");
 
@@ -180,7 +187,7 @@ describe("дії з файлами", () => {
       "b/1.txt": "чужий",
       [`a/${CONFIG}`]: json({
         cards: { "sub/1.txt": { color: "red" } },
-      } as any),
+      }),
     });
     await fsState.moveCardToTab(card("a/sub/1.txt"), "b");
     expect(world.disk.text("b/1.txt")).toBe("чужий");
@@ -193,7 +200,7 @@ describe("дії з файлами", () => {
       "a/1.txt": "1",
       "a/2.txt": "2",
       "a/sub/3.txt": "3",
-      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } } as any),
+      [`a/${CONFIG}`]: json({ cards: { "1.txt": { color: "red" } } }),
     };
     await open(files);
     await fsState.duplicateTab(tab("a"));
@@ -253,7 +260,7 @@ describe("непрочитані файли", () => {
     [`a/${CONFIG}`]: json({
       tab: { order: ["4.txt", "2.txt", "sub/3.txt", "1.txt"] },
       cards: saved,
-    } as any),
+    }),
   };
   async function openBusy() {
     world.disk = new FakeDisk(files);
@@ -341,8 +348,11 @@ describe("файл перейменували поза застосунком", 
     strikethrough: [],
     fingerprint: { size, lastModified: 5 },
   });
-  async function unpacked(cards: object, files: Record<string, string>) {
-    world.disk = new FakeDisk({ [`a/${CONFIG}`]: json({ cards } as any) });
+  async function unpacked(
+    cards: HotPasteConfig["cards"],
+    files: Record<string, string>,
+  ) {
+    world.disk = new FakeDisk({ [`a/${CONFIG}`]: json({ cards }) });
     for (const [path, text] of Object.entries(files))
       world.disk.put(path, text, 5);
     uiState.selectTab(0, 0);
@@ -444,7 +454,7 @@ describe("службові теки", () => {
       "a/node_modules/x/README.md": "2",
       [`a/${CONFIG}`]: json({
         cards: { "node_modules/x/README.md": entry },
-      } as any),
+      }),
     });
     expect(tab("a").cards.map((c) => c.fileName)).toEqual(["1.txt"]);
   });
@@ -511,7 +521,7 @@ describe("зниклі файли", () => {
   };
   const files = {
     "a/1.txt": "1",
-    [`a/${CONFIG}`]: json({ cards: { "sub/gone.txt": ghost } } as any),
+    [`a/${CONFIG}`]: json({ cards: { "sub/gone.txt": ghost } }),
   };
   const missingCard = () => tab("a").cards.find((c) => c.isMissing)!;
 
@@ -624,7 +634,7 @@ describe("запуск програми з клавіші", () => {
         type: "keyboard",
         assignments: { KeyQ: { name: "Гра", path: "C:/game.exe" } },
       },
-    } as any),
+    }),
   };
 
   it.each([

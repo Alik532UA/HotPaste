@@ -51,6 +51,24 @@ export interface Card {
   confirmCount?: number;
 }
 
+/** Меню кнопки «+» у смужці вкладок. */
+export interface AddTabMenu {
+  type: "add-tab-menu";
+  onAddSnippets: () => void;
+  onAddKeyboard: () => void;
+}
+
+/** Меню підпапок активної вкладки. */
+export interface SubfolderMenu {
+  type: "subfolder-filter-menu";
+  subfolders: string[];
+  activeFilter: string;
+  onSelect: (filter: string) => void;
+}
+
+/** Те, над чим відкрито контекстне меню. */
+export type ContextMenuTarget = Card | Tab | AddTabMenu | SubfolderMenu;
+
 export type TabType = "snippets" | "keyboard";
 
 export interface ShortcutInfo {

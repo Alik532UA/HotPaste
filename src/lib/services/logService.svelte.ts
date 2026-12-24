@@ -46,7 +46,7 @@ if (typeof window !== "undefined") {
     if (stored) {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed.logs)) {
-        logs = parsed.logs.map((log: any) => ({
+        logs = parsed.logs.map((log: LogEntry) => ({
           ...log,
           timestamp: new Date(log.timestamp),
         }));
@@ -116,8 +116,7 @@ export const logService = {
       ? (levelOrCategory as LogLevel)
       : "info";
 
-    const category =
-      level === (levelOrCategory as any) ? "APP" : levelOrCategory;
+    const category = level === levelOrCategory ? "APP" : levelOrCategory;
     this.add(level, category, message, data);
   },
 
@@ -166,7 +165,7 @@ export const logService = {
 
     // Expose to window for manual export
     if (typeof window !== "undefined") {
-      (window as any).__logs = logs;
+      window.__logs = logs;
     }
   },
 
@@ -178,7 +177,7 @@ export const logService = {
               e.data,
               (_, v) => {
                 if (v instanceof Error) {
-                  const errObj: any = {
+                  const errObj: Record<string, unknown> = {
                     message: v.message,
                     stack: v.stack,
                     name: v.name,
@@ -190,7 +189,7 @@ export const logService = {
                       key !== "stack" &&
                       key !== "name"
                     ) {
-                      errObj[key] = (v as any)[key];
+                      errObj[key] = v[key as keyof Error];
                     }
                   }
                   return errObj;

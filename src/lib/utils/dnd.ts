@@ -2,9 +2,13 @@
  * Advanced Drag and Drop actions for Svelte with multi-type and data support.
  */
 import { logService } from "../services/logService.svelte";
+import type { Card } from "../types";
+
+/** Картка, номер вкладки або шлях теки, у яку кладуть. */
+export type DragData = Card | number | string;
 
 // Shared state for live dragging tracking
-let currentDraggedData: any = null;
+let currentDraggedData: DragData | null = null;
 let currentDraggedType: string | null = null;
 
 /**
@@ -12,7 +16,7 @@ let currentDraggedType: string | null = null;
  */
 export function draggable(
   node: HTMLElement,
-  options: { data: any; type: string; handle?: string },
+  options: { data: DragData; type: string; handle?: string },
 ) {
   let { data, type, handle } = options;
 
@@ -75,7 +79,7 @@ export function draggable(
   node.addEventListener("dragend", handleDragEnd);
 
   return {
-    update(newOptions: { data: any; type: string; handle?: string }) {
+    update(newOptions: { data: DragData; type: string; handle?: string }) {
       data = newOptions.data;
       type = newOptions.type;
       handle = newOptions.handle;
@@ -88,18 +92,28 @@ export function draggable(
   };
 }
 
+/** Тягнуть з іншого вікна застосунку: обʼєкта немає, є лише його запис. */
+function parseDragged(raw: string): DragData {
+  try {
+    return JSON.parse(raw) as DragData;
+  } catch {
+    return raw;
+  }
+}
+
 export interface DropzoneOptions {
   type: string; // The type of draggable this zone accepts
-  data?: any; // Context data for this dropzone (e.g., target folder or tab)
-  onMove?: (fromData: any, toData: any) => void;
-  onDrop: (fromData: any, toData: any) => void;
+  data: DragData; // Context data for this dropzone (e.g., target folder or tab)
+  onMove?: (fromData: DragData, toData: DragData) => void;
+  onDrop: (fromData: DragData, toData: DragData) => void;
 }
 
 /**
  * Dropzone action: handles drag enter/over/drop for specific types.
  */
-export function dropzone(node: HTMLElement, options: DropzoneOptions) {
-  let { type, data: toData, onDrop, onMove } = options;
+export function dropzone(node: HTMLElement, options: DropzoneOptions | null) {
+  // `null` — сюди нічого не кладуть (вкладка-клавіатура не приймає карток).
+  let current = options;
 
   function handleDragOver(e: DragEvent) {
     e.preventDefault();
@@ -113,7 +127,8 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions) {
     e.preventDefault();
 
     // Check if the dragged item matches the accepted type
-    if (currentDraggedType !== type) return;
+    if (!current || currentDraggedType !== current.type) return;
+    const { data: toData, onMove } = current;
 
     node.classList.add("drag-over");
 
@@ -135,7 +150,8 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions) {
 
   function handleDrop(e: DragEvent) {
     node.classList.remove("drag-over");
-    if (currentDraggedType !== type) return;
+    if (!current || currentDraggedType !== current.type) return;
+    const { type, data: toData, onDrop } = current;
 
     const rawData =
       e.dataTransfer?.getData(`application/hotpaste-${type}`) ||
@@ -146,14 +162,7 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions) {
     e.preventDefault();
     e.stopPropagation();
 
-    let fromData = currentDraggedData;
-    if (fromData === null) {
-      try {
-        fromData = JSON.parse(rawData);
-      } catch {
-        fromData = rawData;
-      }
-    }
+    const fromData = currentDraggedData ?? parseDragged(rawData);
 
     logService.log("dnd", `Drop: type=${type}`, { from: fromData, to: toData });
 
@@ -169,11 +178,8 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions) {
   node.addEventListener("drop", handleDrop);
 
   return {
-    update(newOptions: DropzoneOptions) {
-      type = newOptions.type;
-      toData = newOptions.data;
-      onDrop = newOptions.onDrop;
-      onMove = newOptions.onMove;
+    update(newOptions: DropzoneOptions | null) {
+      current = newOptions;
     },
     destroy() {
       node.removeEventListener("dragover", handleDragOver);

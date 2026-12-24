@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
   import type { Component } from "svelte";
+  import type { LucideProps } from "@lucide/svelte";
 
   interface Props extends HTMLInputAttributes {
     label?: string;
-    icon?: any;
+    icon?: Component<LucideProps>;
     error?: string;
     hint?: string;
     testId?: string;

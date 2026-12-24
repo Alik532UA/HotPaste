@@ -64,7 +64,7 @@ export function decodeForCard(
 export function encodeForCard(
   card: Pick<Card, "fileName" | "encoding" | "notUtf8">,
   text: string,
-): string | Uint8Array {
+): string | Uint8Array<ArrayBuffer> {
   if (card.notUtf8) throw new NotUtf8Error(card.fileName);
   if (!card.encoding) return text;
 

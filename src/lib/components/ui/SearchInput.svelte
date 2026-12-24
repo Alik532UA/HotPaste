@@ -2,13 +2,11 @@
   import { Search, X } from "@lucide/svelte";
   import Input from "./Input.svelte";
   import { t } from "../../i18n";
+  import type { HTMLInputAttributes } from "svelte/elements";
 
-  interface Props {
+  interface Props extends HTMLInputAttributes {
     value?: string;
-    placeholder?: string;
     testId?: string;
-    class?: string;
-    [key: string]: any;
   }
 
   let { 

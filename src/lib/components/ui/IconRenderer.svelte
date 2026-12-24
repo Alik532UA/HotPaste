@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { ComponentType } from "svelte";
+  import type { Component } from "svelte";
+  import type { LucideProps } from "@lucide/svelte";
   import { iconService } from "../../services/iconService.svelte";
   
   interface Props {
@@ -19,7 +20,7 @@
     return str.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   }
 
-  let LucideIcon = $state<ComponentType | null>(null);
+  let LucideIcon = $state<Component<LucideProps> | null>(null);
   let localUrl = $state<string | null>(null);
 
   $effect(() => {
@@ -55,12 +56,12 @@
         
         // Use eager: false to load as separate chunks. 
         // Vite knows how to resolve '@lucide/svelte/dist/icons/*.js'
-        const icons = import.meta.glob('/node_modules/@lucide/svelte/dist/icons/*.js');
+        const icons = import.meta.glob<{ default: Component<LucideProps> }>('/node_modules/@lucide/svelte/dist/icons/*.js');
         const path = `/node_modules/@lucide/svelte/dist/icons/${kebabName}.js`;
         
         if (icons[path]) {
-            icons[path]().then((module: any) => {
-                LucideIcon = module.default || module;
+            icons[path]().then((module) => {
+                LucideIcon = module.default;
             }).catch((err) => {
                 console.error(`Failed to load icon: ${kebabName}`, err);
             });

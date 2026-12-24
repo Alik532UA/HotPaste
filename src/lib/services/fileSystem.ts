@@ -36,7 +36,10 @@ export interface IFileSystemService {
   readDirectory(): Promise<Tab[]>;
   readFile(path: string): Promise<string>;
   readFileAsBlob(path: string): Promise<Blob>;
-  writeFile(path: string, content: string | Uint8Array): Promise<void>;
+  writeFile(
+    path: string,
+    content: string | Uint8Array<ArrayBuffer>,
+  ): Promise<void>;
   exists(path: string): Promise<boolean>;
   /** Розмір і дата файлу: за ними його впізнають після перейменування. */
   stat(path: string): Promise<FileStamp>;
@@ -123,7 +126,7 @@ class LocalFileSystemService implements IFileSystemService {
     if (!handle) return "none";
 
     try {
-      const state = await (handle as any).queryPermission({
+      const state = await handle.queryPermission({
         mode: "readwrite",
       });
       if (state === "granted") {
@@ -156,7 +159,7 @@ class LocalFileSystemService implements IFileSystemService {
     if (!handle) return false;
 
     try {
-      const state = await (handle as any).requestPermission({
+      const state = await handle.requestPermission({
         mode: "readwrite",
       });
       if (state !== "granted") return false;
@@ -171,14 +174,14 @@ class LocalFileSystemService implements IFileSystemService {
 
   async requestAccess(): Promise<boolean> {
     try {
-      this.rootHandle = await (window as any).showDirectoryPicker({
+      this.rootHandle = await window.showDirectoryPicker({
         mode: "readwrite",
       });
       this.pendingHandle = null;
       // Запам'ятовуємо ОДРАЗУ: діалог — єдина мить, коли дескриптор
       // точно є, і пропустити її означає знову питати після кожного
       // перезавантаження.
-      await saveDirectoryHandle(this.rootHandle!);
+      await saveDirectoryHandle(this.rootHandle);
       return true;
     } catch (err) {
       logService.error("FileSystem", `Directory access denied: ${err}`);
@@ -202,7 +205,7 @@ class LocalFileSystemService implements IFileSystemService {
     const rootUnreadable: string[] = [];
     const rootConfig = await this.readConfigOrEmpty("__root__");
 
-    for await (const entry of (this.rootHandle as any).values()) {
+    for await (const entry of this.rootHandle.values()) {
       const name = entry.name;
       if (entry.kind === "directory") {
         if (isServiceFolder(name)) continue;
@@ -307,9 +310,12 @@ class LocalFileSystemService implements IFileSystemService {
     return { size, lastModified };
   }
 
-  async writeFile(path: string, content: string | Uint8Array): Promise<void> {
+  async writeFile(
+    path: string,
+    content: string | Uint8Array<ArrayBuffer>,
+  ): Promise<void> {
     const handle = await this.getFileHandle(path, true);
-    const writable = await (handle as any).createWritable();
+    const writable = await handle.createWritable();
     await writable.write(content);
     await writable.close();
   }
@@ -435,8 +441,7 @@ class LocalFileSystemService implements IFileSystemService {
     const cards: Card[] = [];
     const entries: (FileSystemFileHandle | FileSystemDirectoryHandle)[] = [];
     try {
-      for await (const entry of (dirHandle as any).values())
-        entries.push(entry);
+      for await (const entry of dirHandle.values()) entries.push(entry);
     } catch (err) {
       logService.error(
         "FileSystem",

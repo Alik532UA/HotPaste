@@ -22,7 +22,13 @@ vi.mock("@tauri-apps/plugin-fs", () =>
       "remove",
     ].map((name) => [
       name,
-      (...args: unknown[]) => (world.disk.plugin as any)[name](...args),
+      (...args: unknown[]) =>
+        (
+          world.disk.plugin as unknown as Record<
+            string,
+            (...args: unknown[]) => unknown
+          >
+        )[name](...args),
     ]),
   ),
 );

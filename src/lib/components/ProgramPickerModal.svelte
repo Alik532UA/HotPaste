@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Component } from "svelte";
+  import type { LucideProps } from "@lucide/svelte";
   import { X, Search, Monitor, Play, Settings2, Power, RotateCcw, Moon, Zap, Lock, LogOut, Link, Terminal, Check, Info, LayoutGrid, List, Trash2, Download, Music, Video, Image, User, Network, PanelsTopLeft, Type, EyeOff, Folder, FolderOpen } from "@lucide/svelte";
   import { getState, updateTabAssignment, openIconPicker } from "../stores/appState.svelte";
   import SearchInput from "./ui/SearchInput.svelte";
@@ -59,7 +61,7 @@
     { name: "Network", path: "shell:NetworkPlacesFolder", icon: "network" },
   ];
 
-  const COMMAND_ICONS: Record<string, any> = {
+  const COMMAND_ICONS: Record<string, Component<LucideProps>> = {
     "power": Power,
     "rotate-ccw": RotateCcw,
     "moon": Moon,
@@ -174,7 +176,7 @@
       updateTabAssignment(context.key, {
         name: selectedProg.name,
         path: selectedProg.path,
-        type: activeTab as any,
+        type: activeTab,
         icon: finalIcon,
         displayMode: selectedProg.displayMode,
         customLabel: selectedProg.customLabel,
@@ -246,7 +248,7 @@
           untrack(() => {
             const assignment = context.tab.assignments?.[context.key];
             if (assignment) {
-                activeTab = (assignment.type as any) || "running";
+                activeTab = assignment.type || "running";
                 selectedProg = { 
                     ...assignment,
                     confirmCount: assignment.confirmCount || 1

@@ -16,23 +16,21 @@
   } from "../stores/appState.svelte";
   import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import type { Card, Tab } from "../types";
   import { t } from "../i18n";
 
   const appState = getState();
   const contextMenu = $derived(appState.activeContextMenu);
   
-  // Type guards
-  const isCard = $derived(contextMenu && contextMenu.card && "filePath" in (contextMenu.card as any));
-  const isTab = $derived(contextMenu && contextMenu.card && "path" in (contextMenu.card as any));
-  const isAddTabMenu = $derived(contextMenu && (contextMenu.card as any)?.type === 'add-tab-menu');
-  const isSubfolderMenu = $derived(contextMenu && (contextMenu.card as any)?.type === 'subfolder-filter-menu');
-  
-  // Casting for convenience
-  const card = $derived(isCard ? (contextMenu?.card as unknown as Card) : null);
-  const tab = $derived(isTab ? (contextMenu?.card as unknown as Tab) : null);
-  const addTabMenu = $derived(isAddTabMenu ? (contextMenu?.card as any) : null);
-  const subfolderMenu = $derived(isSubfolderMenu ? (contextMenu?.card as any) : null);
+  // Рівно одне з чотирьох: над чим відкрито меню
+  const target = $derived(contextMenu?.target);
+  const card = $derived(target && "filePath" in target ? target : null);
+  const tab = $derived(target && "path" in target ? target : null);
+  const addTabMenu = $derived(
+    target && "type" in target && target.type === "add-tab-menu" ? target : null,
+  );
+  const subfolderMenu = $derived(
+    target && "type" in target && target.type === "subfolder-filter-menu" ? target : null,
+  );
 
   let menuElement = $state<HTMLElement | null>(null);
 
@@ -90,11 +88,11 @@
   >
     <div class="menu-header">
       <span class="card-name" data-testid="menu-title">
-        {#if isCard}{card?.name}{:else if isTab}{tab?.name}{:else if isAddTabMenu}{t.tabs.add}{:else if isSubfolderMenu}Фільтр{:else}Menu{/if}
+        {#if card}{card?.name}{:else if tab}{tab?.name}{:else if addTabMenu}{t.tabs.add}{:else if subfolderMenu}Фільтр{:else}Menu{/if}
       </span>
     </div>
 
-    {#if isSubfolderMenu && subfolderMenu}
+    {#if subfolderMenu}
       <button 
         class="menu-item" 
         class:active={subfolderMenu.activeFilter === 'all'}
@@ -135,7 +133,7 @@
         </button>
       {/each}
 
-    {:else if isAddTabMenu && addTabMenu}
+    {:else if addTabMenu}
       <button class="menu-item" onclick={() => handleAction(addTabMenu.onAddSnippets)} role="menuitem" data-testid="menu-item-add-snippets">
         <Type size={14} />
         <span>{t.tabs.typeSnippets || "Нотатки"}</span>
@@ -145,7 +143,7 @@
         <span>{t.tabs.typeKeyboard || "Клавіатура"}</span>
       </button>
 
-    {:else if isCard && card}
+    {:else if card}
       <!-- Card Menu Items -->
       <button class="menu-item" onclick={() => handleAction(() => copyCard(card))} role="menuitem" data-testid="menu-item-copy">
         <Copy size={14} />
@@ -222,7 +220,7 @@
         <span>{t.menu.delete}</span>
       </button>
 
-    {:else if isTab && tab}
+    {:else if tab}
       <!-- Tab Menu Items -->
       <button class="menu-item" onclick={() => handleAction(() => openTabInExplorer(tab))} role="menuitem" data-testid="menu-item-tab-open-folder">
         <FolderOpen size={14} />

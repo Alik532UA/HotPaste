@@ -205,7 +205,7 @@ export class TauriFileSystemService implements IFileSystemService {
     const rootUnreadable: string[] = [];
     const rootConfig = await this.readConfigOrEmpty("__root__");
 
-    for (const entry of entries as any[]) {
+    for (const entry of entries) {
       const name = entry.name || "";
       if (entry.isDirectory) {
         if (isServiceFolder(name)) continue;
@@ -402,7 +402,7 @@ export class TauriFileSystemService implements IFileSystemService {
 
   async writeFile(
     pathStr: string,
-    content: string | Uint8Array,
+    content: string | Uint8Array<ArrayBuffer>,
   ): Promise<void> {
     const { fs } = await this.getApi();
     const fullPath = await this.resolvePath(pathStr);

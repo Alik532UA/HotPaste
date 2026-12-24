@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Component } from "svelte";
+  import type { LucideProps } from "@lucide/svelte";
   import { getState, closeIconPicker } from "../stores/appState.svelte";
   import { Search, Smile, Type, X, Upload } from "@lucide/svelte";
   import * as LucideIcons from "@lucide/svelte";
@@ -18,8 +20,9 @@
   let activeLucideCategory = $state("all");
   let activeEmojiCategory = $state("smileys");
 
+  const LUCIDE = LucideIcons as unknown as Record<string, Component<LucideProps>>;
   const lucideIconNames = Object.keys(LucideIcons).filter(
-    (name) => name !== "Icon" && name !== "createLucideIcon" && name !== "default" && typeof (LucideIcons as any)[name] === "function"
+    (name) => name !== "Icon" && name !== "createLucideIcon" && name !== "default" && typeof LUCIDE[name] === "function"
   );
 
   const lucideCategories: Record<string, string[]> = {
@@ -162,7 +165,7 @@
       {#if activeTab === "lucide"}
         <div class="icons-grid" data-testid="icons-grid-lucide">
           {#each filteredLucide as name}
-            {@const IconComp = (LucideIcons as any)[name]}
+            {@const IconComp = LUCIDE[name]}
             <button 
               class="icon-item" 
               class:selected={picker?.current === name}

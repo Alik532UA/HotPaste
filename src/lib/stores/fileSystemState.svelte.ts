@@ -7,6 +7,7 @@ import type {
   Card,
   CardConfigEntry,
   HotPasteConfig,
+  ShortcutInfo,
   TabType,
 } from "../types";
 import {
@@ -671,9 +672,9 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
 
     if (isNewCard) await refreshTabs();
     if (saved) uiState.showToast(`Збережено: ${card.name}`);
-  } catch (err: any) {
+  } catch (err) {
     logService.log("error", "Failed to save card", err);
-    const errorMsg = err?.message || String(err);
+    const errorMsg = err instanceof Error ? err.message : String(err);
     uiState.showToast(`Помилка збереження: ${errorMsg}`, "error");
     throw err;
   }
@@ -1045,7 +1046,7 @@ async function updateTabSettings(
 
 async function updateTabAssignment(
   keyCode: string,
-  shortcut: any | "none",
+  shortcut: ShortcutInfo | "none",
 ): Promise<void> {
   // Priority: 1. Tab from picker context, 2. Global active tab
   const targetTab = uiState.activeProgramPicker?.tab || fsState.activeTab;

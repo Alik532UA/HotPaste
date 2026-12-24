@@ -47,10 +47,10 @@ describe("HotPaste keySequence (DEBUGGING-v10 § 3)", () => {
     seq.handle({ code: "KeyV" } as KeyboardEvent);
     expect(seq.count).toBe(1);
 
-    const fakeInput = {
+    const fakeInput = Object.assign(new EventTarget(), {
       closest: (selector: string) => (selector.includes("input") ? {} : null),
-    };
-    seq.handle({ code: "KeyV", target: fakeInput } as any);
+    });
+    seq.handle({ code: "KeyV", target: fakeInput });
     expect(seq.count).toBe(1); // not incremented, but not reset!
   });
 

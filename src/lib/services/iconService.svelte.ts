@@ -23,8 +23,8 @@ class IconService {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = ".png,.ico,.svg";
-        input.onchange = (e: any) => {
-          const file = e.target.files?.[0];
+        input.onchange = () => {
+          const file = input.files?.[0];
           if (!file) return resolve(null);
           const reader = new FileReader();
           reader.onload = async (e) => {
@@ -167,24 +167,6 @@ class IconService {
     } catch (err) {
       logService.error("IconService", `Failed to load local icon: ${err}`);
       return "";
-    }
-  }
-
-  private async getBrowserFileHandle(
-    fsService: any,
-    relPath: string,
-  ): Promise<any | null> {
-    try {
-      const rootHandle = fsService.rootHandle;
-      if (!rootHandle) return null;
-      const parts = relPath.split("/");
-      let current = rootHandle;
-      while (parts.length > 1) {
-        current = await current.getDirectoryHandle(parts.shift()!);
-      }
-      return await current.getFileHandle(parts[0]);
-    } catch (err) {
-      return null;
     }
   }
 }
