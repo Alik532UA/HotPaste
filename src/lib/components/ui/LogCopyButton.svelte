@@ -3,6 +3,8 @@
 	import { Copy, Check, Bug, Trash2, EyeOff } from '@lucide/svelte';
 	import { logService } from '../../services/logService.svelte';
 	import { debugMode } from '../../services/debugMode.svelte';
+	import { uiState } from '../../stores/uiState.svelte';
+	import { fsState } from '../../stores/fileSystemState.svelte';
 	import ErrorLogModal from './ErrorLogModal.svelte';
 
 	let copied = $state(false);
@@ -20,7 +22,12 @@
 		typeof window !== 'undefined' &&
 			new URLSearchParams(window.location.search).get('debug') === '1'
 	);
-	const isVisible = $derived(!userDismissed && (urlDebug || debugMode.enabled));
+	const isMinimalKeyboard = $derived(
+		uiState.isMinimalMode && fsState.activeTab?.type === 'keyboard'
+	);
+	const isVisible = $derived(
+		!userDismissed && !isMinimalKeyboard && (urlDebug || debugMode.enabled)
+	);
 
 	async function copyReport() {
 		const report = logService.getReport();

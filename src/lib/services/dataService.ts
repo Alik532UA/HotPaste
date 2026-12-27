@@ -12,13 +12,12 @@ export const dataService = {
     storage.clear();
     sessionStore.clear();
 
-    // Clear cookies (only those scoped to this app if we had specific ones, but here we just clear our prefix)
-    // Note: document.cookie API is bad for partial clearing, so we clear only this environment's namespace.
+    // Clear cookies (only those scoped to this app)
     document.cookie.split(";").forEach((c) => {
       const cookieName = c.replace(/^ +/, "").split("=")[0];
       if (cookieName.startsWith(STORAGE_PREFIX)) {
         document.cookie =
-          cookieName + "=;expires=" + new Date().toUTCString() + ";path=/";
+          cookieName + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
       }
     });
 
@@ -32,21 +31,42 @@ export const dataService = {
       await Promise.all(ourCaches.map((name) => caches.delete(name)));
     }
 
-    // Clear IndexedDB (only ours)
+    // Clear IndexedDB (only ours), supporting browsers without indexedDB.databases()
     if ("indexedDB" in window) {
-      const dbs = await window.indexedDB.databases();
-      for (const db of dbs) {
-        if (db.name === DATABASE_NAME) {
-          try {
-            window.indexedDB.deleteDatabase(db.name);
-          } catch (e) {
-            logService.error(
-              "DataService",
-              `Failed to delete DB: ${db.name} - ${e}`,
-            );
+      const namesToDelete: string[] = [];
+      if (typeof window.indexedDB.databases === "function") {
+        try {
+          const dbs = await window.indexedDB.databases();
+          for (const db of dbs) {
+            if (db.name === DATABASE_NAME) namesToDelete.push(db.name);
           }
+        } catch (e) {
+          logService.warn("DataService", `indexedDB.databases() failed: ${e}`);
+          namesToDelete.push(DATABASE_NAME);
         }
+      } else {
+        namesToDelete.push(DATABASE_NAME);
       }
+
+      await Promise.all(
+        namesToDelete.map(
+          (name) =>
+            new Promise<void>((resolve) => {
+              try {
+                const req = window.indexedDB.deleteDatabase(name);
+                req.onsuccess = () => resolve();
+                req.onerror = () => resolve();
+                req.onblocked = () => resolve();
+              } catch (e) {
+                logService.error(
+                  "DataService",
+                  `Failed to delete DB: ${name} - ${e}`,
+                );
+                resolve();
+              }
+            }),
+        ),
+      );
     }
   },
 };

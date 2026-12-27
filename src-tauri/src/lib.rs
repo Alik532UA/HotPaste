@@ -21,6 +21,7 @@
 //! тож поведінка змінитися не могла. Змінилася лише видимість — усе, що
 //! тепер кличуть із сусіднього модуля, стало `pub(crate)`.
 
+mod cli;
 mod hook;
 mod icons;
 mod launch;
@@ -36,10 +37,10 @@ use paths::{move_to_trash, open_local_shortcuts_folder, reveal_in_project};
 use shortcuts::{
     get_local_shortcuts, get_running_processes, get_system_apps, get_system_shortcuts,
 };
-use state::{APP_HANDLE, CREATE_NO_WINDOW, HOOK_CHILD, IS_MINIMAL};
+use state::{APP_HANDLE, CREATE_NO_WINDOW, HOOK_CHILD, IS_MINIMAL, WINDOW_SHOWN_ONCE};
 use window::{
     hide_window, open_devtools, resize_to_90_percent, resize_to_minimal, set_minimal_mode_tauri,
-    set_rounded_corners, toggle_window,
+    set_rounded_corners, show_main_window, toggle_window,
 };
 
 use std::fs::{create_dir_all, OpenOptions};
@@ -56,6 +57,9 @@ use tauri::{Manager, WindowEvent};
 
 /// Гак клавіатури як окремий процес — точка входу для `--hook-worker`.
 pub use hook::{run_hook_worker, HotkeyTarget};
+
+/// Автономний CLI та MCP-сервер (stdio) для керування налаштуваннями з ШІ-агентів.
+pub use cli::run_cli;
 
 /// Шлях до журналу падінь поруч із логами `tauri-plugin-log`.
 fn crash_log_path() -> Option<PathBuf> {
@@ -149,6 +153,7 @@ pub fn run() {
             get_shortcut_icons_batch,
             clear_icon_cache,
             set_minimal_mode_tauri,
+            show_main_window,
             hide_window,
             restart_hook_worker_tauri,
             reveal_in_project,
@@ -233,13 +238,26 @@ pub fn run() {
                 } else {
                     resize_to_90_percent(&window);
                 }
-                let _ = window.show();
                 let _ = window.center();
                 #[cfg(target_os = "windows")]
                 {
                     let _ = window.set_shadow(false);
                     set_rounded_corners(&window);
                 }
+                // Wait for the webview to finish rendering before showing, so users
+                // never see the temporary `http://tauri.localhost/` ERR_FAILED splash.
+                // Failsafe timer guarantees the window appears even if JS stalls.
+                let fallback_window = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    if !WINDOW_SHOWN_ONCE.swap(true, Ordering::SeqCst) {
+                        let _ = fallback_window.center();
+                        #[cfg(target_os = "windows")]
+                        set_rounded_corners(&fallback_window);
+                        let _ = fallback_window.show();
+                        let _ = fallback_window.set_focus();
+                    }
+                });
                 let window_events = window.clone();
                 window.on_window_event(move |event| match event {
                     WindowEvent::CloseRequested { api, .. } => {

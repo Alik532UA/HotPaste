@@ -34,4 +34,13 @@ describe("HotPaste logService and debugMode", () => {
     expect(next).toBe(!initial);
     expect(debugMode.enabled).toBe(next);
   });
+
+  it("handles circular objects when building log report", () => {
+    const circular: Record<string, unknown> = { name: "loop" };
+    circular.self = circular;
+    logService.error("app", "circular payload", circular);
+
+    const report = logService.getReport();
+    expect(report).toContain("[Circular]");
+  });
 });

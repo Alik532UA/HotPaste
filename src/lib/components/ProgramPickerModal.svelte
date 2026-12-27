@@ -252,6 +252,7 @@
   $effect(() => {
       if (context) {
           untrack(() => {
+            searchQuery = "";
             const assignment = context.tab.assignments?.[context.key];
             if (assignment) {
                 activeTab = assignment.type || "running";
@@ -473,7 +474,7 @@
               <div class="custom-input-section">
                 <h3>Add Custom URL</h3>
                 <div class="input-group">
-                    <input type="text" bind:value={customUrl} placeholder="example.com" onkeydown={(e) => { if (e.key === 'Enter') handleAddUrl(); }} aria-label="URL" />
+                    <input type="text" bind:value={customUrl} placeholder="example.com" onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Enter') handleAddUrl(); }} aria-label="URL" />
                     <button class="btn-add" onclick={handleAddUrl} disabled={!customUrl} type="button">Add</button>
                 </div>
               </div>
@@ -484,7 +485,7 @@
                     <h4>Custom Command / Path</h4>
                     <div style="display: flex; gap: 16px; align-items: center; margin-bottom: 12px;">
                         <div class="input-group">
-                            <input type="text" bind:value={customCommand} placeholder="C:\Users\Documents" onkeydown={(e) => { if (e.key === 'Enter') handleAddCustomCommand(); }} aria-label="Command" />
+                            <input type="text" bind:value={customCommand} placeholder="C:\Users\Documents" onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Enter') handleAddCustomCommand(); }} aria-label="Command" />
                             <button class="btn-add" onclick={handleAddCustomCommand} disabled={!customCommand} type="button">Add</button>
                         </div>
                     </div>

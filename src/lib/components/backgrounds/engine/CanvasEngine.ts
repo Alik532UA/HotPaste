@@ -72,14 +72,16 @@ export abstract class CanvasEngine {
     if (!this.canvas) return;
 
     const newWidth = this.canvas.clientWidth;
+    const newHeight = this.canvas.clientHeight;
 
-    // Strict check: if width hasn't changed, ignore vertical resize.
-    // This prevents mobile address bar from resetting animations.
-    if (newWidth === this.lastWidth) return;
+    // Ignore tiny vertical-only resizes (mobile address bar), but update on
+    // width changes or substantial height changes (e.g. minimal mode toggle).
+    if (newWidth === this.lastWidth && Math.abs(newHeight - this.height) < 120)
+      return;
 
     this.lastWidth = newWidth;
     this.width = newWidth;
-    this.height = this.canvas.clientHeight;
+    this.height = newHeight;
 
     this.canvas.width = this.width;
     this.canvas.height = this.height;
@@ -109,14 +111,16 @@ export abstract class CanvasEngine {
       style.getPropertyValue("--color-accent-cyan").trim() || "#00d2ff";
 
     // Helper to convert hex to rgb for rgba usage
-    const hexToRgb = (hex: string) => {
-      hex = hex.replace("#", "");
+    const hexToRgb = (hex: string, fallback: string) => {
+      hex = hex.replace("#", "").trim();
       if (hex.length === 3)
         hex = hex
           .split("")
           .map((s) => s + s)
           .join("");
+      if (!/^[0-9a-fA-F]{6}$/.test(hex)) return fallback;
       const num = parseInt(hex, 16);
+      if (Number.isNaN(num)) return fallback;
       return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
     };
 
@@ -126,14 +130,14 @@ export abstract class CanvasEngine {
           .split(",")
           .slice(0, 3)
           .join(",")
-      : hexToRgb(accent);
+      : hexToRgb(accent, "123, 97, 255");
     const secondaryRgb = cyan.startsWith("rgb")
       ? cyan
           .replace(/[rgba()]/g, "")
           .split(",")
           .slice(0, 3)
           .join(",")
-      : hexToRgb(cyan);
+      : hexToRgb(cyan, "0, 210, 255");
 
     return {
       primary: `rgba(${primaryRgb}, `,

@@ -656,3 +656,78 @@ describe("запуск програми з клавіші", () => {
     expect(toasts.join()).toBe(fails ? "«Гра»: немає такого файлу" : "");
   });
 });
+
+describe("паралельні зміни _hotpaste.json", () => {
+  it("збереження розкладки не стирає assignments, доданих на диску ззовні", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: { type: "keyboard", assignments: {} },
+        }),
+      },
+      "main",
+    );
+
+    // Імітуємо зовнішнє оновлення (наприклад, через hotpaste-cli) поки вікно відкрите
+    world.disk.put(
+      `main/${CONFIG}`,
+      json({
+        tab: {
+          type: "keyboard",
+          assignments: {
+            KeyT: { name: "Telegram", path: "C:/tg.lnk", type: "start" },
+          },
+        },
+        cards: {},
+      }),
+    );
+
+    const target = tab("main");
+    await fsState.updateTabSettings(target, {
+      keyboardLayout: {
+        f1_f12: true,
+        f13_f24: false,
+        num_lock: false,
+        navigation_pane: true,
+      },
+    });
+
+    const saved = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    expect(saved.tab.keyboardLayout.navigation_pane).toBe(true);
+    expect(saved.tab.assignments.KeyT.name).toBe("Telegram");
+  });
+
+  it("updateTabAssignment додає одну клавішу, не затираючи сусідні з диска", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: { type: "keyboard", assignments: {} },
+        }),
+      },
+      "main",
+    );
+
+    world.disk.put(
+      `main/${CONFIG}`,
+      json({
+        tab: {
+          type: "keyboard",
+          assignments: {
+            KeyT: { name: "Telegram", path: "C:/tg.lnk", type: "start" },
+          },
+        },
+        cards: {},
+      }),
+    );
+
+    await fsState.updateTabAssignment("KeyG", {
+      name: "Chrome",
+      path: "C:/chrome.lnk",
+      type: "start",
+    });
+
+    const saved = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    expect(saved.tab.assignments.KeyT.name).toBe("Telegram");
+    expect(saved.tab.assignments.KeyG.name).toBe("Chrome");
+  });
+});

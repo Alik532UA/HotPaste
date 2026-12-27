@@ -14,32 +14,33 @@ export function initUrlSync() {
     setSearchQuery(query);
   }
 
-  // 2. Reactive write to URL
-  // We use $derived internally via $effect to track state changes
-  $effect(() => {
-    const currentParams = new URLSearchParams(window.location.search);
+  // 2. Reactive write to URL (use $effect.root so calling from onMount never throws effect_orphan)
+  $effect.root(() => {
+    $effect(() => {
+      const currentParams = new URLSearchParams(window.location.search);
 
-    // Sync Search Query
-    if (appState.searchQuery) {
-      currentParams.set("q", appState.searchQuery);
-    } else {
-      currentParams.delete("q");
-    }
+      // Sync Search Query
+      if (appState.searchQuery) {
+        currentParams.set("q", appState.searchQuery);
+      } else {
+        currentParams.delete("q");
+      }
 
-    // Sync Active Tab Path (more stable than index across refreshes)
-    if (appState.activeTab?.path) {
-      currentParams.set("tab", appState.activeTab.path);
-    } else {
-      currentParams.delete("tab");
-    }
+      // Sync Active Tab Path (more stable than index across refreshes)
+      if (appState.activeTab?.path) {
+        currentParams.set("tab", appState.activeTab.path);
+      } else {
+        currentParams.delete("tab");
+      }
 
-    const newSearch = currentParams.toString();
-    const currentSearch = window.location.search.replace("?", "");
+      const newSearch = currentParams.toString();
+      const currentSearch = window.location.search.replace("?", "");
 
-    if (newSearch !== currentSearch) {
-      const newUrl = `${window.location.pathname}${newSearch ? "?" + newSearch : ""}`;
-      window.history.replaceState(null, "", newUrl);
-    }
+      if (newSearch !== currentSearch) {
+        const newUrl = `${window.location.pathname}${newSearch ? "?" + newSearch : ""}`;
+        window.history.replaceState(null, "", newUrl);
+      }
+    });
   });
 }
 

@@ -41,6 +41,17 @@ export class WavesEngine extends CanvasEngine {
           this.scrollY * this.waveScrollSpeed;
         this.ctx.lineTo(x, y);
       }
+      if (this.width % 5 !== 0) {
+        const x = this.width;
+        const y =
+          this.height * this.waveBaseHeight +
+          Math.sin(x * 0.003 + this.waveTime + layer + scrollInfluence) * 50 +
+          Math.sin(x * 0.005 - this.waveTime * 0.7 + layer * 2) * 30 +
+          Math.cos(x * 0.002 + this.waveTime * 0.5 + scrollInfluence) * 40 +
+          layer * 60 -
+          this.scrollY * this.waveScrollSpeed;
+        this.ctx.lineTo(x, y);
+      }
 
       this.ctx.lineTo(this.width, this.height);
       this.ctx.closePath();

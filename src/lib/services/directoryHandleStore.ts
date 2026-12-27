@@ -72,11 +72,34 @@ function transact<T>(
     (db) =>
       new Promise<T | null>((resolve) => {
         if (!db) return resolve(null);
+        const closeDb = () => {
+          try {
+            db.close();
+          } catch {
+            // ignore
+          }
+        };
         try {
-          const request = run(db.transaction(STORE, mode).objectStore(STORE));
-          request.onsuccess = () => resolve(request.result ?? null);
-          request.onerror = () => resolve(null);
+          const tx = db.transaction(STORE, mode);
+          const request = run(tx.objectStore(STORE));
+          let result: T | null = null;
+          request.onsuccess = () => {
+            result = request.result ?? null;
+          };
+          tx.oncomplete = () => {
+            closeDb();
+            resolve(result);
+          };
+          tx.onerror = () => {
+            closeDb();
+            resolve(null);
+          };
+          tx.onabort = () => {
+            closeDb();
+            resolve(null);
+          };
         } catch (error) {
+          closeDb();
           logService.warn("FileSystem", `IndexedDB access failed: ${error}`);
           resolve(null);
         }

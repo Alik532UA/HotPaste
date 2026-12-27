@@ -3,6 +3,7 @@
     import { useRegisterSW } from 'virtual:pwa-register/svelte';
     import { isTauri } from '../../utils/runtime';
     import { logService } from '../../services/logService.svelte';
+    import { sessionStore } from '../../services/sessionStore';
     import { CHECK_EVERY_MS, createUpdateSchedule } from '../../services/updateCheck';
     import { RefreshCw, X } from '@lucide/svelte';
 
@@ -115,9 +116,9 @@
                 }
 
                 if (hadController && removedAny) {
-                    const flag = 'hotpaste_sw_purged';
-                    if (sessionStorage.getItem(flag) !== '1') {
-                        sessionStorage.setItem(flag, '1');
+                    const flag = 'sw_purged';
+                    if (sessionStore.get(flag) !== '1') {
+                        sessionStore.set(flag, '1');
                         window.location.reload();
                     }
                 }

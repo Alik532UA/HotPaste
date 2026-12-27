@@ -488,14 +488,16 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
     );
   }
 
-  // Restore tab metadata
+  // Restore tab metadata (only override when present in tab config)
   if (config.tab) {
-    tab.displayName = config.tab.displayName || null;
-    tab.icon = config.tab.icon || null;
-    tab.color = config.tab.color || null;
-    tab.type = (config.tab.type as TabType) || "snippets";
-    tab.assignments = config.tab.assignments || {};
-    tab.keyboardLayout = config.tab.keyboardLayout;
+    if (config.tab.displayName !== undefined)
+      tab.displayName = config.tab.displayName || null;
+    if (config.tab.icon !== undefined) tab.icon = config.tab.icon || null;
+    if (config.tab.color !== undefined) tab.color = config.tab.color || null;
+    if (config.tab.type) tab.type = config.tab.type as TabType;
+    if (config.tab.assignments) tab.assignments = config.tab.assignments;
+    if (config.tab.keyboardLayout)
+      tab.keyboardLayout = config.tab.keyboardLayout;
     tab.name =
       tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
   }
@@ -1028,17 +1030,27 @@ async function updateTabSettings(
   Object.assign(tab, settings);
   if (settings.displayName === "") tab.displayName = null;
   tab.name = tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
-  const { displayName, icon, color, type, assignments, keyboardLayout } = tab;
-  const own = { displayName, icon, color, type, assignments, keyboardLayout };
+
+  // Пишемо ЛИШЕ ті поля, які справді змінювалися в `settings`: інакше збереження
+  // налаштувань вкладки зі старим знімком `tab` у памʼяті мовчки затирає
+  // `assignments`, додані ззовні (наприклад, через `hotpaste-cli`).
+  const patch: Record<string, unknown> = {};
+  if ("displayName" in settings) patch.displayName = tab.displayName;
+  if ("icon" in settings) patch.icon = tab.icon;
+  if ("color" in settings) patch.color = tab.color;
+  if ("type" in settings) patch.type = tab.type;
+  if ("assignments" in settings) patch.assignments = tab.assignments;
+  if ("keyboardLayout" in settings) patch.keyboardLayout = tab.keyboardLayout;
+
   try {
     await editConfigs(["__root__", tab.path], (configs) => {
       // У корені — перелік вкладок, а в самій теці — те саме, щоб її можна було
       // перенести на інший комп'ютер.
       if (tab.path !== "__root__") {
         const listed = (configs.__root__.tabs ??= {});
-        listed[tab.path] = { ...listed[tab.path], ...own };
+        listed[tab.path] = { ...listed[tab.path], ...patch };
       }
-      configs[tab.path].tab = { ...configs[tab.path].tab, ...own };
+      configs[tab.path].tab = { ...configs[tab.path].tab, ...patch };
     });
 
     uiState.showToast(`Налаштування вкладки збережено`);
@@ -1090,7 +1102,30 @@ async function updateTabAssignment(
   // Assign the NEW object back to trigger $derived updates
   targetTab.assignments = newAssignments;
 
-  await updateTabSettings(targetTab, { assignments: targetTab.assignments });
+  // Оновлюємо на диску ЛИШЕ одну клавішу, не затираючи паралельні зміни ззовні.
+  try {
+    await editConfigs(["__root__", targetTab.path], (configs) => {
+      const applyKey = (entry: {
+        assignments?: Record<string, ShortcutInfo>;
+      }) => {
+        const next = { ...(entry.assignments ?? {}) };
+        if (shortcut === "none") delete next[keyCode];
+        else next[keyCode] = shortcut;
+        entry.assignments = next;
+      };
+      const own = (configs[targetTab.path].tab ??= {});
+      applyKey(own);
+      targetTab.assignments = { ...own.assignments };
+      if (targetTab.path !== "__root__") {
+        const listed = (configs.__root__.tabs ??= {});
+        const rootEntry = (listed[targetTab.path] ??= {});
+        rootEntry.assignments = { ...own.assignments };
+      }
+    });
+    uiState.showToast(`Налаштування вкладки збережено`);
+  } catch (err) {
+    report("Failed to save tab settings", err, "Налаштування не збережено!");
+  }
 }
 
 async function duplicateTab(tab: Tab): Promise<void> {

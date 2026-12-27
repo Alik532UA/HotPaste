@@ -196,13 +196,16 @@
         position: relative;
     }
 
-    /* Keep both views for measurements, but hide inactive one */
+    /* Keep both views for measurements, but hide inactive one at its natural single-line width */
     .is-hidden {
         position: absolute;
         visibility: hidden;
         pointer-events: none;
         opacity: 0;
         z-index: -1;
+        width: max-content !important;
+        flex-wrap: nowrap !important;
+        white-space: nowrap;
     }
 
     /* Standard Segmented Control */

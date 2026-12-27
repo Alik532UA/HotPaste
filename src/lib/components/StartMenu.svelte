@@ -10,6 +10,11 @@
   import { copyCardByHotkey } from "../stores/appState.svelte";
   import { hideAppWindow } from "../services/appWindow";
   import IconRenderer from "./ui/IconRenderer.svelte";
+  import {
+    computeKeyboardLayoutMetrics,
+    DEFAULT_KEYBOARD_LAYOUT,
+    MINIMAL_KEYBOARD_MARGIN_PX,
+  } from "../utils/keyboardMetrics";
 
   // Keyboard layout metadata
   interface KeyInfo {
@@ -182,63 +187,19 @@
   let hoveredKey = $state<KeyInfo | null>(null);
 
   // Layout settings from active tab
-  const layout = $derived(fsState.activeTab?.keyboardLayout || {
-    f1_f12: true,
-    f13_f24: false,
-    num_lock: false,
-    navigation_pane: false
+  const layout = $derived({
+    f1_f12: fsState.activeTab?.keyboardLayout?.f1_f12 ?? DEFAULT_KEYBOARD_LAYOUT.f1_f12,
+    f13_f24: fsState.activeTab?.keyboardLayout?.f13_f24 ?? DEFAULT_KEYBOARD_LAYOUT.f13_f24,
+    num_lock: fsState.activeTab?.keyboardLayout?.num_lock ?? DEFAULT_KEYBOARD_LAYOUT.num_lock,
+    navigation_pane:
+      fsState.activeTab?.keyboardLayout?.navigation_pane ??
+      DEFAULT_KEYBOARD_LAYOUT.navigation_pane,
   });
 
-  // Dynamic aspect ratio calculation to keep keys perfectly square
-  const layoutInfo = $derived.by(() => {
-    const padding = 2.5; // 2.5% cqi
-    const gap = 1.2; // 1.2% cqi
-    const blockGap = 1.5; // 1.5% cqi
-    const fRowMargin = 0.5; // 0.5% cqi
-    
-    let fRowsCount = 0;
-    if (layout.f1_f12) fRowsCount += 1;
-    if (layout.f13_f24) fRowsCount += 1;
-    const R = 5 + fRowsCount;
-    
-    let uRatio: number;
-    
-    if (layout.num_lock) {
-      // Equation: (15*u + 14*gap) + blockGap + (4*u + 3*gap) = 95
-      // 19*u + 17*gap + blockGap = 95
-      uRatio = (95 - blockGap - 17 * gap) / 19;
-    } else {
-      // Equation: 15*u + 14*gap = 95
-      uRatio = (95 - 14 * gap) / 15;
-    }
-    
-    const qwertyWidth = 15 * uRatio + 14 * gap;
-    const numpadWidth = 4 * uRatio + 3 * gap;
-    
-    let hRatio = R * uRatio;
-    hRatio += (R - 1) * gap;
-    hRatio += fRowsCount * fRowMargin;
-    
-    if (layout.navigation_pane) {
-      hRatio += 1.5; // margin-top
-      hRatio += 1.0; // padding-top
-      hRatio += (uRatio * 0.5); // Row height is based on square 0.5 keys
-    }
-    
-    hRatio += 2 * padding;
-    
-    return {
-      aspect: 100 / hRatio,
-      keyHeightCqi: uRatio,
-      qwertyWidth,
-      numpadWidth,
-      gap,
-      blockGap,
-      fRowMargin
-    };
-  });
+  // Dynamic aspect ratio calculation to keep keys perfectly square (single source of truth)
+  const layoutInfo = $derived(computeKeyboardLayoutMetrics(layout));
 
-  const totalMainRows = $derived(5 + (layout.f1_f12 ? 1 : 0) + (layout.f13_f24 ? 1 : 0));
+  const totalMainRows = $derived(layoutInfo.totalMainRows);
 
   onMount(() => {
     startMenuState.refreshShortcuts();
@@ -402,6 +363,7 @@
 <div
   class="start-menu-container"
   class:minimal={uiState.isMinimalMode}
+  style="--kb-outer-margin: {MINIMAL_KEYBOARD_MARGIN_PX}px;"
   in:fade={{ duration: 300 }}
   data-testid="start-menu-container"
   data-tauri-drag-region
@@ -514,7 +476,9 @@
   }
 
   .start-menu-container.minimal {
-    padding: 1%;
+    box-sizing: border-box;
+    padding: var(--kb-outer-margin, 12px);
+    overflow: hidden;
   }
 
   .keyboard-body {
@@ -523,6 +487,7 @@
     height: auto;
     max-height: calc(95cqh * var(--scale, 1));
     aspect-ratio: var(--kb-aspect) / 1;
+    box-sizing: border-box;
     flex-shrink: 0;
     background: var(--color-bg-primary);
     backdrop-filter: var(--backdrop-filter);
@@ -544,6 +509,17 @@
     margin: auto;
     overflow: hidden;
     container-type: inline-size;
+  }
+
+  .start-menu-container.minimal .keyboard-body {
+    width: min(100%, calc(100cqh * var(--kb-aspect)));
+    max-width: none;
+    max-height: 100%;
+    height: auto;
+    margin: auto;
+    transition:
+      transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.3s ease;
   }
 
   .keyboard-body.modal-open {

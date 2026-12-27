@@ -1,6 +1,6 @@
 [package]
 name = "hotpaste"
-version = "0.1.139"
+version = "0.1.140"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -16,6 +16,10 @@ path = "src/main.rs"
 [[bin]]
 name = "HotPaste-dev"
 path = "src/main.rs"
+
+[[bin]]
+name = "hotpaste-cli"
+path = "src/bin/hotpaste-cli.rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

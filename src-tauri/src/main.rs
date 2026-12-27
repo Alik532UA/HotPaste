@@ -1,5 +1,6 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Prevents console window on Windows (both debug and release builds).
+// `hotpaste-cli.exe` is a separate binary and keeps its console subsystem.
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 use std::env;
 

@@ -6,15 +6,14 @@ use std::os::windows::process::CommandExt;
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 
-#[derive(serde::Serialize, serde::Deserialize, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub(crate) struct ShortcutInfo {
-    name: String,
-    path: String,
-    icon: Option<String>,
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) icon: Option<String>,
 }
 
-#[tauri::command]
-pub(crate) async fn get_running_processes() -> Result<Vec<ShortcutInfo>, String> {
+pub(crate) fn get_running_processes_sync() -> Result<Vec<ShortcutInfo>, String> {
     #[cfg(target_os = "windows")]
     {
         let output = Command::new("powershell")
@@ -22,7 +21,7 @@ pub(crate) async fn get_running_processes() -> Result<Vec<ShortcutInfo>, String>
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$ErrorActionPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object {
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $ErrorActionPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle } | ForEach-Object {
                     try {
                         $p = $_.Path;
                         if (!$p) { $p = $_.MainModule.FileName }
@@ -43,7 +42,11 @@ pub(crate) async fn get_running_processes() -> Result<Vec<ShortcutInfo>, String>
 }
 
 #[tauri::command]
-pub(crate) async fn get_system_shortcuts() -> Result<Vec<ShortcutInfo>, String> {
+pub(crate) async fn get_running_processes() -> Result<Vec<ShortcutInfo>, String> {
+    get_running_processes_sync()
+}
+
+pub(crate) fn get_system_shortcuts_sync() -> Result<Vec<ShortcutInfo>, String> {
     #[cfg(target_os = "windows")]
     {
         let output = Command::new("powershell")
@@ -51,7 +54,7 @@ pub(crate) async fn get_system_shortcuts() -> Result<Vec<ShortcutInfo>, String> 
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$ErrorActionPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; Get-ChildItem -Path @(\"$env:AppData\\Microsoft\\Windows\\Start Menu\\Programs\", \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\") -Filter *.lnk -Recurse | ForEach-Object {
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $ErrorActionPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; Get-ChildItem -Path @(\"$env:AppData\\Microsoft\\Windows\\Start Menu\\Programs\", \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\") -Filter *.lnk -Recurse | ForEach-Object {
                     [PSCustomObject]@{ Name=$_.BaseName; Path=$_.FullName; Icon=$null }
                 } | ConvertTo-Json"
             ])
@@ -68,15 +71,18 @@ pub(crate) async fn get_system_shortcuts() -> Result<Vec<ShortcutInfo>, String> 
 }
 
 #[tauri::command]
-pub(crate) async fn get_local_shortcuts(app: AppHandle) -> Result<Vec<ShortcutInfo>, String> {
+pub(crate) async fn get_system_shortcuts() -> Result<Vec<ShortcutInfo>, String> {
+    get_system_shortcuts_sync()
+}
+
+pub(crate) fn get_local_shortcuts_in(
+    start_path: &std::path::Path,
+) -> Result<Vec<ShortcutInfo>, String> {
     #[cfg(target_os = "windows")]
     {
         use base64::{engine::general_purpose, Engine as _};
-        let docs = app.path().document_dir().map_err(|e| e.to_string())?;
-        let start_path = docs.join("HotPaste").join("start");
-
         if !start_path.exists() {
-            let _ = std::fs::create_dir_all(&start_path);
+            let _ = std::fs::create_dir_all(start_path);
             return Ok(vec![]);
         }
 
@@ -114,12 +120,27 @@ pub(crate) async fn get_local_shortcuts(app: AppHandle) -> Result<Vec<ShortcutIn
     }
     #[cfg(not(target_os = "windows"))]
     {
+        let _ = start_path;
         Ok(vec![])
     }
 }
 
 #[tauri::command]
-pub(crate) async fn get_system_apps() -> Result<Vec<ShortcutInfo>, String> {
+pub(crate) async fn get_local_shortcuts(app: AppHandle) -> Result<Vec<ShortcutInfo>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let docs = app.path().document_dir().map_err(|e| e.to_string())?;
+        let start_path = docs.join("HotPaste").join("start");
+        get_local_shortcuts_in(&start_path)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Ok(vec![])
+    }
+}
+
+pub(crate) fn get_system_apps_sync() -> Result<Vec<ShortcutInfo>, String> {
     #[cfg(target_os = "windows")]
     {
         let output = Command::new("powershell")
@@ -127,7 +148,7 @@ pub(crate) async fn get_system_apps() -> Result<Vec<ShortcutInfo>, String> {
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$ErrorActionPreference = 'SilentlyContinue'; Get-StartApps | ForEach-Object { [PSCustomObject]@{ Name=$_.Name; Path=$_.AppID; Icon=$null } } | ConvertTo-Json",
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $ErrorActionPreference = 'SilentlyContinue'; Get-StartApps | ForEach-Object { [PSCustomObject]@{ Name=$_.Name; Path=$_.AppID; Icon=$null } } | ConvertTo-Json",
             ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
@@ -139,6 +160,11 @@ pub(crate) async fn get_system_apps() -> Result<Vec<ShortcutInfo>, String> {
     {
         Ok(vec![])
     }
+}
+
+#[tauri::command]
+pub(crate) async fn get_system_apps() -> Result<Vec<ShortcutInfo>, String> {
+    get_system_apps_sync()
 }
 
 pub(crate) fn parse_shortcuts_json(stdout: Vec<u8>) -> Result<Vec<ShortcutInfo>, String> {

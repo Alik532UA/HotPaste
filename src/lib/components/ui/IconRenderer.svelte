@@ -5,6 +5,16 @@
   const lucideIconModules = import.meta.glob<{ default: Component<LucideProps> }>(
     "/node_modules/@lucide/svelte/dist/icons/*.js",
   );
+
+  // Base64 uses [A-Za-z0-9+/=] — crucially INCLUDING '/', so checking
+  // !icon.includes('/') silently dropped every extracted PNG icon.
+  export function isRawBase64Image(value: string): boolean {
+    if (!value || value.includes(':') || value.includes('.')) return false;
+    const compact = value.replace(/\s+/g, '');
+    if (compact.length < 16) return false;
+    if (!/^[A-Za-z0-9+/=]+$/.test(compact)) return false;
+    return compact.startsWith('iVBOR') || compact.length > 100;
+  }
 </script>
 
 <script lang="ts">
@@ -57,8 +67,8 @@
         };
     }
 
-    if (icon.length > 100 && !icon.includes(' ') && !icon.includes(':') && !icon.includes('/')) {
-        localUrl = `data:image/png;base64,${icon}`;
+    if (isRawBase64Image(icon)) {
+        localUrl = `data:image/png;base64,${icon.replace(/\s+/g, '')}`;
         return;
     }
 

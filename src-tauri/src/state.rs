@@ -24,6 +24,20 @@ pub(crate) static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 /// Чи вікно зараз у мінімальному режимі. Переживає сховування вікна.
 pub(crate) static IS_MINIMAL: AtomicBool = AtomicBool::new(false);
 
+/// Чи фронтенд уже відрендерив перший кадр і дозволив показати вікно.
+pub(crate) static WINDOW_SHOWN_ONCE: AtomicBool = AtomicBool::new(false);
+
+/// Параметри розкладки активної клавіатури для точного розміру minimal-вікна.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MinimalKeyboardSpec {
+    pub(crate) aspect: f64,
+    pub(crate) width_in_u: f64,
+    pub(crate) scale: f64,
+}
+
+pub(crate) static MINIMAL_KEYBOARD_SPEC: std::sync::Mutex<Option<MinimalKeyboardSpec>> =
+    std::sync::Mutex::new(None);
+
 /// Дочірній процес гака клавіатури.
 ///
 /// Тримається саме тут, а не в `hook.rs`, бо вбиває його ще й `run()` — на

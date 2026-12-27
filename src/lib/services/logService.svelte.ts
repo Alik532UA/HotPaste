@@ -44,15 +44,27 @@ if (typeof window !== "undefined") {
   try {
     const stored = sessionStore.get(SESSION_STORAGE_KEY);
     if (stored) {
-      const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed.logs)) {
-        logs = parsed.logs.map((log: LogEntry) => ({
-          ...log,
-          timestamp: new Date(log.timestamp),
-        }));
-      }
-      if (typeof parsed.errorCount === "number") {
-        errorCount = parsed.errorCount;
+      const parsed: unknown = JSON.parse(stored);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const record = parsed as { logs?: unknown; errorCount?: unknown };
+        if (Array.isArray(record.logs)) {
+          logs = record.logs
+            .filter(
+              (log): log is LogEntry =>
+                !!log && typeof log === "object" && "message" in log,
+            )
+            .map((log) => ({
+              ...log,
+              timestamp: new Date(log.timestamp),
+            }));
+        }
+        if (
+          typeof record.errorCount === "number" &&
+          Number.isFinite(record.errorCount) &&
+          record.errorCount >= 0
+        ) {
+          errorCount = record.errorCount;
+        }
       }
     }
   } catch (e) {
@@ -152,11 +164,11 @@ export const logService = {
       }
     }
 
-    // Console output
+    // Console output (use masked entry.message)
     const timeStr = entry.timestamp.toLocaleTimeString();
     if (import.meta.env.DEV || level === "error") {
       console.log(
-        `%c[${timeStr}] [${entry.level.toUpperCase()}] [${entry.category}] %c${message}`,
+        `%c[${timeStr}] [${entry.level.toUpperCase()}] [${entry.category}] %c${entry.message}`,
         levelStyles[level],
         "color: inherit; font-weight: normal;",
         ...(data.length > 0 ? data : []),
@@ -172,10 +184,17 @@ export const logService = {
   getRecentLogsText(): string {
     return logs
       .map((e) => {
-        const dataStr = e.data
-          ? JSON.stringify(
+        let dataStr = "";
+        if (e.data) {
+          const seen = new WeakSet<object>();
+          try {
+            dataStr = JSON.stringify(
               e.data,
               (_, v) => {
+                if (v && typeof v === "object") {
+                  if (seen.has(v as object)) return "[Circular]";
+                  seen.add(v as object);
+                }
                 if (v instanceof Error) {
                   const errObj: Record<string, unknown> = {
                     message: v.message,
@@ -197,8 +216,11 @@ export const logService = {
                 return v;
               },
               2,
-            )
-          : "";
+            );
+          } catch {
+            dataStr = "[Unserializable]";
+          }
+        }
         return `[${e.timestamp.toISOString()}] [${e.level.toUpperCase()}] [${e.category}] ${e.message} ${dataStr}`;
       })
       .join("\n");

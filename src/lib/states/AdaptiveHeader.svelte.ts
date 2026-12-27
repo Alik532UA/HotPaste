@@ -18,6 +18,8 @@ class AdaptiveHeader {
   private readonly MIN_LEFT_WIDTH = 200;
   private readonly CONTAINER_GAP = 24;
   private readonly ITEM_GAP = 12; // Gap between items in header-right (from CSS)
+  // Extra space required before expanding a collapsed control back (prevents flicker)
+  private readonly EXPAND_HYSTERESIS_PX = 16;
 
   // State
   private _collapsedStates = $state<Record<string, boolean>>({
@@ -29,66 +31,69 @@ class AdaptiveHeader {
   });
 
   private _isProcessing = false;
+  private _needsRecompute = false;
   private _container: HTMLElement | null = null;
   private _left: HTMLElement | null = null;
   private _right: HTMLElement | null = null;
   private _lastWidth = 0;
+  private _generation = 0;
 
   constructor() {}
 
   init(container: HTMLElement, left: HTMLElement, right: HTMLElement) {
-    // Reset processing lock on re-init (e.g., when $effect re-runs)
+    // Bump generation so stale callbacks (rAF / fonts.ready) from prior mounts no-op
+    const gen = ++this._generation;
     this._isProcessing = false;
+    this._needsRecompute = false;
 
     this._container = container;
     this._left = left;
     this._right = right;
+    this._lastWidth = 0;
 
     logService.info("header", "AdaptiveHeader.init()", {
       containerWidth: container.clientWidth,
       rightChildren: right.children.length,
     });
 
-    // 1. ResizeObserver with threshold to prevent jitter
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (gen !== this._generation || rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (gen === this._generation) void this.update();
+      });
+    };
+
+    // 1. ResizeObserver on the header container (single source of width changes)
     const resizeObserver = new ResizeObserver((entries) => {
-      const width = Math.floor(entries[0].contentRect.width);
+      const entry = entries[0];
+      if (!entry) return;
+      const width = Math.floor(entry.contentRect.width);
       if (Math.abs(this._lastWidth - width) > 1) {
         this._lastWidth = width;
-        requestAnimationFrame(() => this.update());
+        scheduleUpdate();
       }
     });
 
-    if (container) resizeObserver.observe(container);
+    resizeObserver.observe(container);
 
-    // 2. MutationObserver for content changes
-    const mutationObserver = new MutationObserver(() => {
-      this.update();
-    });
-
-    const config = { childList: true, subtree: true, characterData: true };
-    if (left) mutationObserver.observe(left, config);
-    if (right) mutationObserver.observe(right, config);
-
-    // 3. Robust Cold Start Sequence
-    const forceUpdate = () => this.update();
-
-    requestAnimationFrame(forceUpdate);
-    const timers = [
-      setTimeout(forceUpdate, 50),
-      setTimeout(forceUpdate, 200),
-      setTimeout(forceUpdate, 600),
-      setTimeout(forceUpdate, 1500),
-      setTimeout(forceUpdate, 3000),
-    ];
-
+    // 2. Measure once immediately and once fonts finish loading (no self-looping
+    //    MutationObserver on `right` and no 5-step setTimeout storm)
+    scheduleUpdate();
     if (typeof document !== "undefined" && document.fonts) {
-      document.fonts.ready.then(forceUpdate);
+      void document.fonts.ready.then(() => {
+        if (gen === this._generation) scheduleUpdate();
+      });
     }
 
     return () => {
+      if (gen === this._generation) this._generation++;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       resizeObserver.disconnect();
-      mutationObserver.disconnect();
-      timers.forEach(clearTimeout);
     };
   }
 
@@ -97,10 +102,15 @@ class AdaptiveHeader {
   }
 
   /**
-   * Deterministic update logic — avoids infinite loops by simulating width before applying state
+   * Deterministic update logic — measures natural unwrapped widths and applies
+   * hysteresis when expanding so the header never oscillates near a breakpoint.
    */
   public async update() {
-    if (!this._container || !this._right || this._isProcessing) return;
+    if (!this._container || !this._right) return;
+    if (this._isProcessing) {
+      this._needsRecompute = true;
+      return;
+    }
 
     const containerWidth = Math.floor(this._container.clientWidth);
     if (containerWidth === 0) return;
@@ -112,7 +122,7 @@ class AdaptiveHeader {
       const availableSpace =
         containerWidth - this.MIN_LEFT_WIDTH - this.CONTAINER_GAP;
 
-      // 1. Map children to dimensions (stateless measurement)
+      // 1. Map children to natural dimensions
       const children = Array.from(this._right.children) as HTMLElement[];
       const measurements: Record<string, { full: number; compact: number }> =
         {};
@@ -124,25 +134,30 @@ class AdaptiveHeader {
         const key = this.COLLAPSE_ORDER.find((k) => testId.includes(k));
 
         if (key) {
-          const fullEl = child.querySelector(".view-full");
-          const compactEl = child.querySelector(".view-compact");
+          const fullEl = child.querySelector(
+            ".view-full",
+          ) as HTMLElement | null;
+          const compactEl = child.querySelector(
+            ".view-compact",
+          ) as HTMLElement | null;
+
+          const measureWidth = (el: HTMLElement | null): number => {
+            if (!el) return Math.ceil(child.getBoundingClientRect().width);
+            const rect = el.getBoundingClientRect().width;
+            return Math.ceil(Math.max(rect, el.scrollWidth));
+          };
 
           measurements[key] = {
-            full: fullEl
-              ? (fullEl as HTMLElement).scrollWidth
-              : child.scrollWidth,
-            compact: compactEl
-              ? (compactEl as HTMLElement).scrollWidth
-              : child.scrollWidth,
+            full: measureWidth(fullEl),
+            compact: measureWidth(compactEl),
           };
           collapsibleKeys.push(key);
         } else {
-          fixedWidth += child.scrollWidth;
+          fixedWidth += Math.ceil(child.getBoundingClientRect().width);
         }
       });
 
-      // 2. Simulate optimal state
-      // We start with all elements expanded
+      // 2. Simulate optimal state (all expanded first)
       const nextStates: Record<string, boolean> = {};
       this.COLLAPSE_ORDER.forEach((k) => (nextStates[k] = false));
 
@@ -150,21 +165,24 @@ class AdaptiveHeader {
         let total = fixedWidth;
         const visibleCount = children.length;
 
-        // Add widths based on simulated state
         collapsibleKeys.forEach((k) => {
           total += states[k] ? measurements[k].compact : measurements[k].full;
         });
 
-        // Add gaps
         if (visibleCount > 1) {
           total += (visibleCount - 1) * this.ITEM_GAP;
         }
         return Math.ceil(total);
       };
 
-      // Iteratively collapse based on COLLAPSE_ORDER until fits
+      // Collapse progressively with hysteresis so items don't rapidly flap
+      // between collapsed and expanded around the exact pixel boundary.
       for (const key of this.COLLAPSE_ORDER) {
-        if (calculateTotalWidth(nextStates) <= availableSpace) break;
+        const wasCollapsed = this._collapsedStates[key];
+        const limit = wasCollapsed
+          ? availableSpace - this.EXPAND_HYSTERESIS_PX
+          : availableSpace;
+        if (calculateTotalWidth(nextStates) <= limit) break;
         nextStates[key] = true;
       }
 
@@ -191,6 +209,10 @@ class AdaptiveHeader {
         this._lastWidth = Math.floor(this._container.clientWidth);
       }
       this._isProcessing = false;
+      if (this._needsRecompute) {
+        this._needsRecompute = false;
+        void this.update();
+      }
     }
   }
 }

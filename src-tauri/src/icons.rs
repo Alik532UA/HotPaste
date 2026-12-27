@@ -4,13 +4,20 @@
 //! приблизно стільки ж, скільки сотня іконок у пакеті.
 
 use crate::state::CREATE_NO_WINDOW;
-use futures::future::join_all;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::process::Command;
-use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tokio::time::timeout;
+
+fn icon_cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let docs = app.path().document_dir().map_err(|e| e.to_string())?;
+    Ok(docs
+        .join("HotPaste")
+        .join(".assets")
+        .join("cache")
+        .join("icons"))
+}
 
 #[tauri::command]
 pub(crate) async fn get_shortcut_icons_batch(
@@ -22,12 +29,7 @@ pub(crate) async fn get_shortcut_icons_batch(
         use base64::{engine::general_purpose, Engine as _};
         use md5;
 
-        let docs = app.path().document_dir().map_err(|e| e.to_string())?;
-        let cache_dir = docs
-            .join("HotPaste")
-            .join(".assets")
-            .join("cache")
-            .join("icons");
+        let cache_dir = icon_cache_dir(&app)?;
         if !cache_dir.exists() {
             let _ = std::fs::create_dir_all(&cache_dir);
         }
@@ -41,8 +43,10 @@ pub(crate) async fn get_shortcut_icons_batch(
 
             if cache_file.exists() {
                 if let Ok(data) = std::fs::read(&cache_file) {
-                    results.push((path.clone(), general_purpose::STANDARD.encode(data)));
-                    continue;
+                    if !data.is_empty() {
+                        results.push((path.clone(), general_purpose::STANDARD.encode(data)));
+                        continue;
+                    }
                 }
             }
             missing_paths.push(path.clone());
@@ -52,32 +56,25 @@ pub(crate) async fn get_shortcut_icons_batch(
             return Ok(results);
         }
 
-        let futures = missing_paths.into_iter().map(|path| {
-            let cache_dir_clone = cache_dir.clone();
-            async move {
-                let path_clone = path.clone();
-                let result = timeout(Duration::from_secs(3), async {
-                    extract_single_icon(path_clone).await
-                })
-                .await;
+        // Extract all missing icons in ONE PowerShell invocation so `Add-Type`
+        // compiles `JumboIcon` once instead of spawning dozens of processes.
+        let extracted = tokio::task::spawn_blocking(move || extract_icons_batch(missing_paths))
+            .await
+            .map_err(|e| e.to_string())??;
 
-                match result {
-                    Ok(Ok(b64)) => {
-                        let hash = format!("{:x}", md5::compute(path.as_bytes()));
-                        let cache_file = cache_dir_clone.join(format!("{}.png", hash));
-                        if let Ok(binary_data) = general_purpose::STANDARD.decode(&b64) {
-                            let _ = std::fs::write(&cache_file, binary_data);
-                        }
-                        Some((path, b64))
-                    }
-                    _ => None,
+        for (path, b64) in extracted {
+            if b64.is_empty() {
+                continue;
+            }
+            let hash = format!("{:x}", md5::compute(path.as_bytes()));
+            let cache_file = cache_dir.join(format!("{}.png", hash));
+            if let Ok(binary_data) = general_purpose::STANDARD.decode(&b64) {
+                if !binary_data.is_empty() {
+                    let _ = std::fs::write(&cache_file, binary_data);
                 }
             }
-        });
-
-        let extracted: Vec<(String, String)> =
-            join_all(futures).await.into_iter().flatten().collect();
-        results.extend(extracted);
+            results.push((path, b64));
+        }
 
         Ok(results)
     }
@@ -87,8 +84,19 @@ pub(crate) async fn get_shortcut_icons_batch(
     }
 }
 
-pub(crate) async fn extract_single_icon(path: String) -> Result<String, String> {
+#[cfg(target_os = "windows")]
+fn extract_icons_batch(paths: Vec<String>) -> Result<Vec<(String, String)>, String> {
     use base64::{engine::general_purpose, Engine as _};
+
+    let encoded_paths = paths
+        .iter()
+        .map(|p| general_purpose::STANDARD.encode(p.as_bytes()))
+        .collect::<Vec<_>>();
+    let ps_array = encoded_paths
+        .iter()
+        .map(|b| format!("'{}'", b))
+        .collect::<Vec<_>>()
+        .join(",");
 
     let script = format!(
         r##"$ErrorActionPreference = 'SilentlyContinue'; $WarningPreference = 'SilentlyContinue'; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
@@ -260,36 +268,39 @@ public class JumboIcon {{
     }} catch {{ }}
 }}
 
-$p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{}'))
-$b64 = ""
+$encodedList = @({ps_array})
+$wsh = $null
+foreach ($enc in $encodedList) {{
+    $p = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($enc))
+    $b64 = ""
 
-# 1. Try direct path first (if file exists)
-if (Test-Path -LiteralPath $p) {{
-    $b64 = [JumboIcon]::GetBase64($p, 256)
-}}
+    # 1. Try direct path first (if file exists)
+    if (Test-Path -LiteralPath $p) {{
+        $b64 = [JumboIcon]::GetBase64($p, 256)
+    }}
 
-# 2. If failed (or virtual path), try via shell:AppsFolder
-if ([string]::IsNullOrEmpty($b64)) {{
-    $virtualPath = "shell:AppsFolder\$p"
-    $b64 = [JumboIcon]::GetBase64($virtualPath, 256)
-}}
+    # 2. If failed (or virtual path / AUMID), try via shell:AppsFolder
+    if ([string]::IsNullOrEmpty($b64)) {{
+        $virtualPath = "shell:AppsFolder\$p"
+        $b64 = [JumboIcon]::GetBase64($virtualPath, 256)
+    }}
 
-# 3. Fallback for .lnk if it's a real file path
-if ([string]::IsNullOrEmpty($b64) -and (Test-Path -LiteralPath $p) -and $p.EndsWith('.lnk')) {{
-    try {{
-        $wsh = New-Object -ComObject WScript.Shell
-        $link = $wsh.CreateShortcut($p)
-        if ($link.TargetPath -and (Test-Path -LiteralPath $link.TargetPath)) {{ 
-            $b64 = [JumboIcon]::GetBase64($link.TargetPath, 256)
-        }}
-    }} catch {{ }}
-}}
+    # 3. Fallback for .lnk if it's a real file path
+    if ([string]::IsNullOrEmpty($b64) -and (Test-Path -LiteralPath $p) -and $p.EndsWith('.lnk')) {{
+        try {{
+            if (-not $wsh) {{ $wsh = New-Object -ComObject WScript.Shell }}
+            $link = $wsh.CreateShortcut($p)
+            if ($link.TargetPath -and (Test-Path -LiteralPath $link.TargetPath)) {{
+                $b64 = [JumboIcon]::GetBase64($link.TargetPath, 256)
+            }}
+        }} catch {{ }}
+    }}
 
-if (![string]::IsNullOrEmpty($b64)) {{ 
-    Write-Output "---B64_START---$b64" 
+    if (![string]::IsNullOrEmpty($b64)) {{
+        Write-Output "---ICON---$enc|$b64"
+    }}
 }}
-"##,
-        general_purpose::STANDARD.encode(path.as_bytes())
+"##
     );
 
     let utf16_script: Vec<u16> = script.encode_utf16().collect();
@@ -310,14 +321,28 @@ if (![string]::IsNullOrEmpty($b64)) {{
         .output()
         .map_err(|e| e.to_string())?;
 
-    let result_str = String::from_utf8_lossy(&output.stdout).to_string();
-    if let Some(idx) = result_str.find("---B64_START---") {
-        return Ok(result_str[idx + "---B64_START---".len()..]
-            .trim()
-            .to_string());
+    let result_str = String::from_utf8_lossy(&output.stdout);
+    let mut extracted = Vec::new();
+    for line in result_str.lines() {
+        let Some(payload) = line.strip_prefix("---ICON---") else {
+            continue;
+        };
+        let Some((enc_path, b64)) = payload.split_once('|') else {
+            continue;
+        };
+        let Ok(path_bytes) = general_purpose::STANDARD.decode(enc_path.trim()) else {
+            continue;
+        };
+        let Ok(decoded_path) = String::from_utf8(path_bytes) else {
+            continue;
+        };
+        let clean_b64 = b64.trim();
+        if !clean_b64.is_empty() {
+            extracted.push((decoded_path, clean_b64.to_string()));
+        }
     }
 
-    Err("Icon not found".to_string())
+    Ok(extracted)
 }
 
 #[tauri::command]
@@ -333,8 +358,7 @@ pub(crate) async fn get_shortcut_icon(app: AppHandle, path: String) -> Result<St
 
 #[tauri::command]
 pub(crate) async fn clear_icon_cache(app: AppHandle) -> Result<(), String> {
-    let docs = app.path().document_dir().map_err(|e| e.to_string())?;
-    let cache_dir = docs.join("HotPaste").join("start").join("icon-cache");
+    let cache_dir = icon_cache_dir(&app)?;
     if cache_dir.exists() {
         let _ = std::fs::remove_dir_all(&cache_dir);
     }
@@ -354,15 +378,44 @@ pub(crate) async fn save_icon(
         std::fs::create_dir_all(&icon_dir).map_err(|e| e.to_string())?;
     }
 
-    let clean_name = name
+    let clean_name: String = name
         .chars()
         .filter(|c| c.is_alphanumeric())
-        .collect::<String>();
-    let file_name = format!("{}.png", clean_name);
+        .collect();
+    let final_name = if clean_name.is_empty() {
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        format!("icon_{ts}")
+    } else {
+        clean_name
+    };
+    let (ext, raw_b64) = if let Some(rest) = base64_data.strip_prefix("data:image/") {
+        if let Some((mime, payload)) = rest.split_once(";base64,") {
+            let ext = if mime.contains("svg") {
+                "svg"
+            } else if mime.contains("x-icon") || mime.contains("icon") {
+                "ico"
+            } else if mime.contains("jpeg") || mime.contains("jpg") {
+                "jpg"
+            } else if mime.contains("gif") {
+                "gif"
+            } else {
+                "png"
+            };
+            (ext, payload)
+        } else {
+            ("png", base64_data.as_str())
+        }
+    } else {
+        ("png", base64_data.as_str())
+    };
+    let file_name = format!("{}.{}", final_name, ext);
     let file_path = icon_dir.join(&file_name);
 
     let data = general_purpose::STANDARD
-        .decode(base64_data.replace("data:image/png;base64,", ""))
+        .decode(raw_b64.trim())
         .map_err(|e| e.to_string())?;
     std::fs::write(&file_path, data).map_err(|e| e.to_string())?;
 

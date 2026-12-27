@@ -13,7 +13,6 @@ interface Particle {
 export class ParticlesEngine extends CanvasEngine {
   private particles: Particle[] = [];
   private currentScrollOffset = 0;
-  private targetScrollOffset = 0;
 
   protected init() {
     this.particles = [];

@@ -240,7 +240,11 @@ class LocalFileSystemService implements IFileSystemService {
             color: rootTabMeta.color || config.tab?.color || null,
             type: config.tab?.type || rootTabMeta.type || "snippets",
             assignments:
-              config.tab?.assignments || rootTabMeta.assignments || {},
+              Object.keys(config.tab?.assignments ?? {}).length > 0
+                ? config.tab!.assignments
+                : rootTabMeta.assignments || {},
+            keyboardLayout:
+              config.tab?.keyboardLayout || rootTabMeta.keyboardLayout,
           });
         }
       } else if (entry.kind === "file") {

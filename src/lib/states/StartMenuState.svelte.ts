@@ -102,74 +102,63 @@ class StartMenuState {
     await this.loadIconsForList(list);
   }
 
+  private isUriLike(path: string): boolean {
+    const isProtocol =
+      path.startsWith("ms-settings:") ||
+      path.startsWith("http://") ||
+      path.startsWith("https://") ||
+      path.startsWith("mailto:") ||
+      path.startsWith("tel:");
+    return (
+      isProtocol ||
+      (path.includes(":") &&
+        !path.includes("\\") &&
+        !path.includes("/") &&
+        !path.includes(" "))
+    );
+  }
+
   private async loadAssignmentIcons() {
     if (!isTauriRuntime()) return;
-    const pathsToFetch = Object.values(this.assignments)
-      .filter((a) => {
-        if (!a || typeof a.path !== "string") return false;
-        // Skip if icon already exists
-        if (a.icon) return false;
+    const pendingEntries = Object.entries(this.assignments).filter(([, a]) => {
+      if (!a || typeof a.path !== "string" || a.icon) return false;
+      return !this.isUriLike(a.path);
+    });
 
-        // Detect if it's a protocol/URI (starts with scheme: or contains : without slashes/spaces)
-        const isProtocol =
-          a.path.startsWith("ms-settings:") ||
-          a.path.startsWith("http://") ||
-          a.path.startsWith("https://") ||
-          a.path.startsWith("mailto:") ||
-          a.path.startsWith("tel:");
+    if (pendingEntries.length === 0) return;
 
-        const isUriLike =
-          isProtocol ||
-          (a.path.includes(":") &&
-            !a.path.includes("\\") &&
-            !a.path.includes("/") &&
-            !a.path.includes(" "));
-
-        return !isUriLike;
-      })
-      .map((a) => a.path);
-
-    if (pathsToFetch.length === 0) return;
+    const pathsToFetch = [...new Set(pendingEntries.map(([, a]) => a.path))];
 
     logService.debug(
       "startMenu",
-      `Loading icons for ${pathsToFetch.length} assignments`,
+      `Loading icons for ${pathsToFetch.length} assignments in batch`,
     );
 
-    // Update assignments with icons once loaded
-    for (const key in this.assignments) {
-      const assignment = this.assignments[key];
-      if (!assignment.icon) {
-        // Check again for URI to skip individual invoke
-        const isProtocol =
-          assignment.path.startsWith("ms-settings:") ||
-          assignment.path.startsWith("http://") ||
-          assignment.path.startsWith("https://") ||
-          assignment.path.startsWith("mailto:") ||
-          assignment.path.startsWith("tel:");
+    try {
+      const results = await invoke<[string, string][]>(
+        "get_shortcut_icons_batch",
+        { paths: pathsToFetch },
+      );
+      const iconMap = new Map(results.filter(([, b64]) => b64.length > 0));
 
-        const isUriLike =
-          isProtocol ||
-          (assignment.path.includes(":") &&
-            !assignment.path.includes("\\") &&
-            !assignment.path.includes("/") &&
-            !assignment.path.includes(" "));
-
-        if (isUriLike) continue;
-
-        try {
-          const icon = await invoke<string>("get_shortcut_icon", {
-            path: assignment.path,
-          });
-          if (icon) assignment.icon = icon;
-        } catch (err) {
-          logService.error(
-            "startMenu",
-            `Failed to load icon for assigned key ${key}`,
-            err,
-          );
+      for (const [key, assignment] of pendingEntries) {
+        const icon = iconMap.get(assignment.path);
+        const current = this.assignments[key];
+        if (
+          icon &&
+          current &&
+          current.path === assignment.path &&
+          !current.icon
+        ) {
+          current.icon = icon;
         }
       }
+    } catch (err) {
+      logService.error(
+        "startMenu",
+        "Batch icon load failed for assignments",
+        err,
+      );
     }
   }
 

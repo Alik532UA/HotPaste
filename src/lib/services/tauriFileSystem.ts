@@ -240,7 +240,11 @@ export class TauriFileSystemService implements IFileSystemService {
             color: rootTabMeta.color || config.tab?.color || null,
             type: config.tab?.type || rootTabMeta.type || "snippets",
             assignments:
-              config.tab?.assignments || rootTabMeta.assignments || {},
+              Object.keys(config.tab?.assignments ?? {}).length > 0
+                ? config.tab!.assignments
+                : rootTabMeta.assignments || {},
+            keyboardLayout:
+              config.tab?.keyboardLayout || rootTabMeta.keyboardLayout,
           });
         }
       } else if (entry.isFile) {
@@ -395,7 +399,11 @@ export class TauriFileSystemService implements IFileSystemService {
         ? "image/x-icon"
         : ext === "svg"
           ? "image/svg+xml"
-          : "image/png";
+          : ext === "jpg" || ext === "jpeg"
+            ? "image/jpeg"
+            : ext === "gif"
+              ? "image/gif"
+              : "image/png";
 
     return new Blob([bytes], { type: mime });
   }

@@ -52,6 +52,7 @@
   import { debugMode } from "./lib/services/debugMode.svelte";
   import { isTauri as isTauriRuntime } from './lib/utils/runtime';
   import { hotkeyLabel } from './lib/utils/globalHotkey';
+  import { computeKeyboardLayoutMetrics } from './lib/utils/keyboardMetrics';
 
   const versionSequence = createKeySequence({
     code: 'KeyV',
@@ -79,17 +80,9 @@
   let headerContentRef = $state<HTMLElement | null>(null);
   let headerLeftRef = $state<HTMLElement | null>(null);
   let headerRightRef = $state<HTMLElement | null>(null);
-  let headerWidth = $state(0);
 
   // Sync collapsed state from controller
   const collapsed = $derived(adaptiveHeader.collapsed);
-
-  // Force update when width changes (reactive trigger)
-  $effect(() => {
-    if (headerWidth) {
-      adaptiveHeader.update();
-    }
-  });
 
   // Determine if running in Tauri environment
   const isTauri = isTauriRuntime();
@@ -155,15 +148,13 @@
     }
   }
 
-  // Effect to handle minimal mode transitions
+  // Dynamically update fonts from config (separate from window resizing)
   $effect(() => {
-    // Helper to build font stack string
     const buildStack = (primary: string, fallbacks: string[]) => {
       const stack = [primary, ...fallbacks].filter((v, i, a) => a.indexOf(v) === i);
       return stack.map(f => `'${f}'`).join(', ');
     };
 
-    // Dynamically update fonts from config
     const ff = buildStack(configState.config.fontFamily, ['Inter', 'system-ui', 'sans-serif']);
     const fm_md = buildStack(configState.config.fontMd, ['Arsenal', 'Inter', 'system-ui', 'sans-serif']);
     const fm_txt = buildStack(configState.config.fontTxt, ['IBM Plex Mono', 'Cascadia Mono', 'Source Code Pro', 'monospace']);
@@ -173,8 +164,26 @@
     document.documentElement.style.setProperty('--font-md', fm_md);
     document.documentElement.style.setProperty('--font-txt', fm_txt);
     document.documentElement.style.setProperty('--font-hotkey', fm_hk);
+  });
 
-    if (uiState.isMinimalMode) {
+  // Sync minimal mode & dynamic keyboard window dimensions to Tauri
+  $effect(() => {
+    const minimal = uiState.isMinimalMode;
+    const activeTab = fsState.activeTab;
+    const isKeyboard = activeTab?.type === "keyboard";
+    const layout = activeTab?.keyboardLayout;
+    // Read individual fields so nested toggles trigger window resizing reliably
+    const normalizedLayout = isKeyboard
+      ? {
+          f1_f12: layout?.f1_f12,
+          f13_f24: layout?.f13_f24,
+          num_lock: layout?.num_lock,
+          navigation_pane: layout?.navigation_pane,
+        }
+      : undefined;
+    const scale = uiState.scale;
+
+    if (minimal) {
       document.documentElement.classList.add("is-minimal");
     } else {
       document.documentElement.classList.remove("is-minimal");
@@ -182,9 +191,16 @@
     }
 
     if (isTauri) {
+      const metrics =
+        minimal && isKeyboard
+          ? computeKeyboardLayoutMetrics(normalizedLayout)
+          : null;
       import("@tauri-apps/api/core").then(({ invoke }) => {
         invoke("set_minimal_mode_tauri", {
-          minimal: uiState.isMinimalMode,
+          minimal,
+          keyboardAspect: metrics?.aspect ?? null,
+          keyboardWidthInU: metrics?.widthInU ?? null,
+          keyboardScale: metrics ? scale : null,
         }).catch((err) =>
           logService.error("app", "Failed to sync minimal mode to Tauri", err),
         );
@@ -217,16 +233,25 @@
   });
 
   onMount(() => {
+    let unlistenVisibility: (() => void) | undefined;
+
     if (isTauri) {
       document.documentElement.classList.add("is-tauri");
 
       // Clear any pending confirmation when window is hidden
       import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-        getCurrentWindow().listen<{ visible?: boolean }>("tauri://window-visibility-changed", (event) => {
-          if (event.payload?.visible === false) {
-            uiState.closeActionConfirmation();
-          }
-        });
+        getCurrentWindow()
+          .listen<{ visible?: boolean }>(
+            "tauri://window-visibility-changed",
+            (event) => {
+              if (event.payload?.visible === false) {
+                uiState.closeActionConfirmation();
+              }
+            },
+          )
+          .then((unlisten) => {
+            unlistenVisibility = unlisten;
+          });
       });
 
       // Sync trigger key on startup
@@ -261,6 +286,24 @@
 
     // Check for updates on startup
     checkForUpdates();
+
+    // Show the Tauri window only after the first painted frame so users never
+    // see the temporary WebView loading error before the UI is ready.
+    if (isTauri) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          import("@tauri-apps/api/core").then(({ invoke }) => {
+            invoke("show_main_window").catch((err) =>
+              logService.warn("app", "Failed to reveal main window", err),
+            );
+          });
+        });
+      });
+    }
+
+    return () => {
+      unlistenVisibility?.();
+    };
   });
 
   // Adaptive header init — $effect reacts to header DOM appearing/disappearing.
@@ -292,7 +335,6 @@
         <div
           class="header-content"
           bind:this={headerContentRef}
-          bind:clientWidth={headerWidth}
         >
           <!-- Left Side: Logo & Info -->
           <div class="header-left" bind:this={headerLeftRef}>
@@ -549,7 +591,7 @@
     -webkit-text-fill-color: transparent;
     margin: 0;
     white-space: nowrap;
-    flex-shrink: 1; /* Allow shrinking */
+    flex-shrink: 0;
   }
 
   .header-divider {

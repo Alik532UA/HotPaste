@@ -34,6 +34,8 @@ export function draggable(
     e.stopPropagation();
   }
 
+  let dragOpacityTimer: ReturnType<typeof setTimeout> | null = null;
+
   function handleDragStart(e: DragEvent) {
     if (!e.dataTransfer) return;
 
@@ -61,13 +63,19 @@ export function draggable(
     currentDraggedData = data;
     currentDraggedType = type;
 
-    // Visual trick for ghost image
-    setTimeout(() => {
-      if (node) node.style.opacity = "0.3";
+    // Visual trick for ghost image (cancelled cleanly if drag ends immediately)
+    if (dragOpacityTimer !== null) clearTimeout(dragOpacityTimer);
+    dragOpacityTimer = setTimeout(() => {
+      dragOpacityTimer = null;
+      if (node.classList.contains("dragging")) node.style.opacity = "0.3";
     }, 0);
   }
 
   function handleDragEnd() {
+    if (dragOpacityTimer !== null) {
+      clearTimeout(dragOpacityTimer);
+      dragOpacityTimer = null;
+    }
     node.classList.remove("dragging");
     node.style.opacity = "";
     currentDraggedData = null;
@@ -85,6 +93,10 @@ export function draggable(
       handle = newOptions.handle;
     },
     destroy() {
+      if (dragOpacityTimer !== null) {
+        clearTimeout(dragOpacityTimer);
+        dragOpacityTimer = null;
+      }
       node.removeEventListener("mousedown", handleMouseDown, { capture: true });
       node.removeEventListener("dragstart", handleDragStart);
       node.removeEventListener("dragend", handleDragEnd);
@@ -144,7 +156,9 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions | null) {
     }
   }
 
-  function handleDragLeave() {
+  function handleDragLeave(e: DragEvent) {
+    const related = e.relatedTarget as Node | null;
+    if (related && node.contains(related)) return;
     node.classList.remove("drag-over");
   }
 
@@ -166,10 +180,12 @@ export function dropzone(node: HTMLElement, options: DropzoneOptions | null) {
 
     logService.log("dnd", `Drop: type=${type}`, { from: fromData, to: toData });
 
-    onDrop(fromData, toData);
-
-    currentDraggedData = null;
-    currentDraggedType = null;
+    try {
+      onDrop(fromData, toData);
+    } finally {
+      currentDraggedData = null;
+      currentDraggedType = null;
+    }
   }
 
   node.addEventListener("dragover", handleDragOver);
