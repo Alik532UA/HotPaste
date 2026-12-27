@@ -14,6 +14,7 @@
     updateTabAssignment,
   } from "../stores/appState.svelte";
   import { hideAppWindow } from "../services/appWindow";
+  import { isTauri as isTauriRuntime } from "../utils/runtime";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import {
     computeKeyboardLayoutMetrics,
@@ -213,8 +214,109 @@
 
   const totalMainRows = $derived(layoutInfo.totalMainRows);
 
+  function isAllowedExternalUrl(raw: string): boolean {
+    const trimmed = raw.trim().toLowerCase();
+    return (
+      trimmed.startsWith("http://") ||
+      trimmed.startsWith("https://") ||
+      trimmed.startsWith("mailto:") ||
+      trimmed.startsWith("tel:")
+    );
+  }
+
+  function nameFromPath(filePath: string): string {
+    const base = filePath.split(/[/\\]/).pop() || filePath;
+    return base.replace(/\.(exe|lnk)$/i, "") || base;
+  }
+
+  function nameFromUrl(url: string): string {
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname) return parsed.hostname.replace(/^www\./i, "");
+    } catch {
+      // fall through
+    }
+    return url.slice(0, 24);
+  }
+
+  function assignExternalDrop(
+    keyCode: string,
+    payload: { name: string; path: string; type: "url" | "start" },
+  ) {
+    if (!isKeyAssignable(keyCode)) return;
+    const existing = assignments[keyCode];
+    const apply = () => {
+      void updateTabAssignment(keyCode, {
+        name: payload.name,
+        path: payload.path,
+        type: payload.type,
+        icon: payload.type === "url" ? "lucide:Link" : null,
+        customLabel: payload.name,
+        confirmCount: 1,
+      });
+    };
+    if (existing) {
+      uiState.openActionConfirmation({
+        title: `Замінити клавішу ${getHotkeyLabel(keyCode)}?`,
+        message: `${existing.customLabel || existing.name} → ${payload.name}`,
+        total: 1,
+        onConfirm: apply,
+      });
+    } else {
+      apply();
+    }
+  }
+
+  function keyCodeAtPhysicalPoint(pos: { x: number; y: number }): string | null {
+    const dpr = window.devicePixelRatio || 1;
+    const el = document.elementFromPoint(pos.x / dpr, pos.y / dpr);
+    const btn = el?.closest("[data-key-code]") as HTMLElement | null;
+    const code = btn?.dataset.keyCode ?? null;
+    return code && isKeyAssignable(code) ? code : null;
+  }
+
   onMount(() => {
     startMenuState.refreshShortcuts();
+    if (!isTauriRuntime()) return;
+
+    let cancelled = false;
+    let unlisten: (() => void) | null = null;
+    void import("@tauri-apps/api/webview")
+      .then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent((event) => {
+          if (event.payload.type === "over") {
+            const code = keyCodeAtPhysicalPoint(event.payload.position);
+            dragOverKey = code;
+          } else if (event.payload.type === "leave") {
+            dragOverKey = null;
+          } else if (event.payload.type === "drop") {
+            const code = keyCodeAtPhysicalPoint(event.payload.position);
+            dragOverKey = null;
+            const filePath = event.payload.paths.find((p) =>
+              /\.(exe|lnk)$/i.test(p),
+            );
+            if (code && filePath) {
+              assignExternalDrop(code, {
+                name: nameFromPath(filePath),
+                path: filePath,
+                type: "start",
+              });
+            }
+          }
+        }),
+      )
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {
+        // Native drag-drop unavailable in this context
+      });
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   });
 
   import { untrack } from "svelte";
@@ -255,11 +357,18 @@
   }
 
   function handleKeyDragOver(e: DragEvent, key: KeyInfo) {
-    if (!canDropOnKey(key)) return;
+    const isExternalDrag =
+      !draggedKey &&
+      isKeyAssignable(key.code) &&
+      !key.isHidden &&
+      Array.from(e.dataTransfer?.types ?? []).some(
+        (t) => t === "text/uri-list" || t === "text/plain",
+      );
+    if (!canDropOnKey(key) && !isExternalDrag) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer) {
-      e.dataTransfer.dropEffect = "move";
+      e.dataTransfer.dropEffect = draggedKey ? "move" : "copy";
     }
     if (dragOverKey !== key.code) {
       dragOverKey = key.code;
@@ -267,7 +376,14 @@
   }
 
   function handleKeyDragEnter(e: DragEvent, key: KeyInfo) {
-    if (!canDropOnKey(key)) return;
+    const isExternalDrag =
+      !draggedKey &&
+      isKeyAssignable(key.code) &&
+      !key.isHidden &&
+      Array.from(e.dataTransfer?.types ?? []).some(
+        (t) => t === "text/uri-list" || t === "text/plain",
+      );
+    if (!canDropOnKey(key) && !isExternalDrag) return;
     e.preventDefault();
     e.stopPropagation();
     dragOverKey = key.code;
@@ -296,10 +412,32 @@
     dragOverKey = null;
     lastDragEndAt = Date.now();
 
-    if (!valid) return;
-    e.preventDefault();
-    e.stopPropagation();
-    void moveOrSwapTabAssignment(fromKey, key.code);
+    if (valid) {
+      e.preventDefault();
+      e.stopPropagation();
+      void moveOrSwapTabAssignment(fromKey, key.code);
+      return;
+    }
+
+    // External URL drop (from browser address bar / link)
+    if (isKeyAssignable(key.code) && !key.isHidden) {
+      const uriList = e.dataTransfer?.getData("text/uri-list") || "";
+      const plain = e.dataTransfer?.getData("text/plain") || "";
+      const candidate =
+        uriList
+          .split(/\r?\n/)
+          .find((line) => line && !line.startsWith("#")) || plain;
+      if (candidate && isAllowedExternalUrl(candidate)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const url = candidate.trim();
+        assignExternalDrop(key.code, {
+          name: nameFromUrl(url),
+          path: url,
+          type: "url",
+        });
+      }
+    }
   }
 
   function handleKeyDragEnd() {
@@ -469,7 +607,8 @@
   {@const isDraggable = !!assignment && isKeyAssignable(key.code) && !key.isHidden}
   {@const isDragging = draggedKey === key.code}
   {@const isDropTarget = !!draggedKey && draggedKey !== key.code && isKeyAssignable(key.code) && !key.isHidden && dragOverKey === key.code}
-  {@const isDropMove = isDropTarget && !assignment}
+  {@const isExternalTarget = !draggedKey && isKeyAssignable(key.code) && !key.isHidden && dragOverKey === key.code}
+  {@const isDropMove = (isDropTarget && !assignment) || isExternalTarget}
   {@const isDropSwap = isDropTarget && !!assignment}
   <button
     class="key"
@@ -501,6 +640,7 @@
     type="button"
     title={getKeyTitle(key)}
     disabled={(!clickable && !assignment) || key.isHidden}
+    data-key-code={key.code}
     data-testid="key-{key.code}"
   >
     <span class="key-label">{key.label}</span>
