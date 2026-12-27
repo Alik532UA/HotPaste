@@ -85,3 +85,88 @@ describe("відкриті «Налаштування»", () => {
     expect(world.invoke).toHaveBeenCalledWith("hide_window");
   });
 });
+
+describe("контекстне меню та діалог введення", () => {
+  it("відкрите контекстне меню блокує гарячі клавіші й Escape", async () => {
+    uiState.openContextMenu(10, 10, {
+      type: "add-tab-menu",
+      onAddSnippets: () => {},
+      onAddKeyboard: () => {},
+    });
+    expect(press("KeyQ").preventDefault).not.toHaveBeenCalled();
+    expect(press("Space").preventDefault).not.toHaveBeenCalled();
+    pressEscape();
+    await settled();
+    expect(world.invoke).not.toHaveBeenCalled();
+
+    uiState.closeContextMenu();
+  });
+
+  it("відкритий PromptModal блокує гарячі клавіші й Escape", async () => {
+    uiState.openPrompt("Нова вкладка", "назва", () => {});
+    expect(press("KeyQ").preventDefault).not.toHaveBeenCalled();
+    expect(press("Space").preventDefault).not.toHaveBeenCalled();
+    pressEscape();
+    await settled();
+    expect(world.invoke).not.toHaveBeenCalled();
+
+    uiState.closePrompt();
+  });
+});
+
+describe("зникла картка", () => {
+  it("гаряча клавіша не копіює картку-привид", async () => {
+    const tab = {
+      path: "notes",
+      name: "Notes",
+      displayName: null,
+      icon: null,
+      color: null,
+      hotkey: "",
+      type: "snippets" as const,
+      subfolders: [],
+      cards: [
+        {
+          id: "notes/gone.txt",
+          name: "gone.txt",
+          displayName: null,
+          fileName: "gone.txt",
+          filePath: "notes/gone.txt",
+          content: "ФАЙЛ НЕ ЗНАЙДЕНО",
+          extension: ".txt",
+          hotkey: "KeyQ",
+          icon: null,
+          color: null,
+          borderColor: null,
+          strikethrough: [],
+          subfolder: null,
+          size: 0,
+          lastModified: 0,
+          isMissing: true,
+        },
+      ],
+    };
+    vi.spyOn(fsState, "tabs", "get").mockReturnValue([tab]);
+    uiState.selectTab(0, 1, "snippets");
+
+    const handled = await hotkeyState.copyCardByHotkey("KeyQ");
+    expect(handled).toBe(false);
+  });
+});
+
+describe("showFlash", () => {
+  it("повторний спалах скасовує попередній таймер", () => {
+    vi.useFakeTimers();
+    try {
+      uiState.showFlash("a.txt");
+      vi.advanceTimersByTime(300);
+      uiState.showFlash("b.txt");
+      vi.advanceTimersByTime(150);
+      expect(uiState.flashingCardPath).toBe("b.txt");
+      vi.advanceTimersByTime(300);
+      expect(uiState.flashingCardPath).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

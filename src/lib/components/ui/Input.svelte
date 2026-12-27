@@ -20,8 +20,14 @@
     testId,
     class: className,
     id = Math.random().toString(36).substring(7),
+    onkeydown: userOnKeydown,
     ...rest 
   }: Props = $props();
+
+  function handleKeydown(e: KeyboardEvent & { currentTarget: EventTarget & HTMLInputElement }) {
+    e.stopPropagation();
+    userOnKeydown?.(e);
+  }
 </script>
 
 <div class="form-field {className || ''}" data-error={!!error}>
@@ -41,7 +47,7 @@
       bind:value={value}
       class:has-icon={!!Icon}
       data-testid={testId}
-      onkeydown={(e) => e.stopPropagation()}
+      onkeydown={handleKeydown}
       {...rest}
     />
   </div>

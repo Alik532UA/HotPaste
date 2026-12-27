@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
 	import { Copy, Check, Bug, Trash2, EyeOff } from '@lucide/svelte';
 	import { logService } from '../../services/logService.svelte';
 	import { debugMode } from '../../services/debugMode.svelte';
@@ -50,22 +51,40 @@
 		}
 	}
 
-	function handleWindowClick(e: MouseEvent) {
+	function handleOutsidePress(e: Event) {
 		if (!menuOpen) return;
 		const target = e.target as HTMLElement | null;
-		if (!target?.closest('.service-badge-wrapper')) {
+		if (!target?.closest?.('.service-badge-wrapper')) {
 			menuOpen = false;
 		}
 	}
 
 	function handleWindowKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && menuOpen) {
+			e.preventDefault();
+			e.stopPropagation();
 			menuOpen = false;
 		}
 	}
+
+	onMount(() => {
+		document.addEventListener('mousedown', handleOutsidePress, true);
+		document.addEventListener('touchstart', handleOutsidePress, {
+			capture: true,
+			passive: true
+		});
+		return () => {
+			document.removeEventListener('mousedown', handleOutsidePress, true);
+			document.removeEventListener('touchstart', handleOutsidePress, true);
+		};
+	});
+
+	onDestroy(() => {
+		if (copyTimer) clearTimeout(copyTimer);
+	});
 </script>
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
+<svelte:window onkeydowncapture={handleWindowKeydown} />
 
 {#if fallbackReport}
 	<textarea

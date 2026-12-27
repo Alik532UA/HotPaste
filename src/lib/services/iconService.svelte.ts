@@ -54,7 +54,7 @@ class IconService {
       }
 
       const ext = await extname(selected);
-      const fileName = `icon_${Date.now()}.${ext}`;
+      const fileName = ext ? `icon_${Date.now()}.${ext}` : `icon_${Date.now()}`;
       const dest = await join(iconsDir, fileName);
 
       await copyFile(selected, dest);
@@ -145,7 +145,11 @@ class IconService {
           ? "image/x-icon"
           : ext === "svg"
             ? "image/svg+xml"
-            : "image/png";
+            : ext === "jpg" || ext === "jpeg"
+              ? "image/jpeg"
+              : ext === "gif"
+                ? "image/gif"
+                : "image/png";
 
       if (isTauri) {
         const base = await documentDir();

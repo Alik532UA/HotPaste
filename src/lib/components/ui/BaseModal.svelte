@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  // LIFO stack of open modal tokens so Escape closes only the topmost modal
+  const openModalStack: symbol[] = [];
+</script>
+
 <script lang="ts">
   import { X } from "@lucide/svelte";
   import type { Snippet } from "svelte";
@@ -27,10 +32,23 @@
     testId = "base-modal"
   }: Props = $props();
 
+  const modalToken = Symbol("base-modal");
+
+  $effect(() => {
+    if (!isOpen) return;
+    openModalStack.push(modalToken);
+    return () => {
+      const idx = openModalStack.lastIndexOf(modalToken);
+      if (idx !== -1) openModalStack.splice(idx, 1);
+    };
+  });
+
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Escape" && isOpen) {
+      if (openModalStack[openModalStack.length - 1] !== modalToken) return;
       // Escape уже використано: інакше він сховав би ще й сам застосунок.
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     }
   }

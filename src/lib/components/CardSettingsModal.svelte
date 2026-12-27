@@ -53,7 +53,11 @@
   } as Card : null);
 
   $effect(() => {
-    if (card && card.id !== currentCardId) {
+    if (!card) {
+      currentCardId = null;
+      return;
+    }
+    if (card.id !== currentCardId) {
       untrack(() => {
         currentCardId = card.id;
         displayName = card.displayName || "";

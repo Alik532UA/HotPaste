@@ -457,7 +457,9 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
             filePath:
               tab.path === "__root__" ? orphanKey : `${tab.path}/${orphanKey}`,
             content: "ФАЙЛ НЕ ЗНАЙДЕНО",
-            extension: orphanKey.split(".").pop() || "txt",
+            extension: orphanKey.includes(".")
+              ? `.${orphanKey.split(".").pop()}`
+              : ".txt",
             hotkey: orphanConfig.hotkey || "",
             icon: orphanConfig.icon || "AlertTriangle",
             color: orphanConfig.color || null,
@@ -626,7 +628,7 @@ async function saveCard(card: Card, newContent: string): Promise<void> {
       if (card.subfolder) {
         card.filePath =
           tab.path === "__root__"
-            ? `${card.subfolder}/${fileName}`
+            ? `__root__/${card.subfolder}/${fileName}`
             : `${tab.path}/${card.subfolder}/${fileName}`;
       } else {
         card.filePath =
@@ -777,7 +779,10 @@ async function duplicateCard(card: Card): Promise<void> {
     await flushPendingSaves();
     await editConfigs([tab.path], async (configs) => {
       const ext = card.extension;
-      const nameWithoutExt = card.fileName.slice(0, -ext.length);
+      const nameWithoutExt =
+        ext && card.fileName.endsWith(ext)
+          ? card.fileName.slice(0, -ext.length)
+          : card.fileName;
       const fileName = await getFSService().copyFile(
         card.filePath,
         `${nameWithoutExt}_copy${ext}`,
@@ -1164,7 +1169,7 @@ function startNewCardCreation(subfolder: string | null = null): void {
     fileName: "",
     filePath: tempId,
     content: "",
-    extension: "txt",
+    extension: ".txt",
     displayName: null,
     hotkey: "",
     icon: null,

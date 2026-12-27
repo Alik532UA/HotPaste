@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte';
+    import { onDestroy, onMount } from 'svelte';
     import { useRegisterSW } from 'virtual:pwa-register/svelte';
     import { isTauri } from '../../utils/runtime';
     import { logService } from '../../services/logService.svelte';
@@ -82,6 +82,49 @@
         onRegisterError(error) {
             logService.error('PWA', `Service worker registration failed: ${error}`);
         }
+    });
+
+    // У вікні застосунку (Tauri) потрібно не лише не реєструвати новий SW,
+    // а й прибрати старий, якщо він залишився в EBWebView від попередніх версій:
+    // інакше застосунок мовчки віддає закешовану стару оболонку.
+    onMount(() => {
+        if (!isTauri()) return;
+        void (async () => {
+            try {
+                const hadController = !!navigator.serviceWorker?.controller;
+                let removedAny = false;
+
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    for (const reg of registrations) {
+                        const unregistered = await reg.unregister();
+                        if (unregistered) removedAny = true;
+                    }
+                }
+
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    for (const key of keys) {
+                        const deleted = await caches.delete(key);
+                        if (deleted) removedAny = true;
+                    }
+                }
+
+                if (removedAny) {
+                    logService.info('PWA', 'Cleared legacy service worker / caches in Tauri shell');
+                }
+
+                if (hadController && removedAny) {
+                    const flag = 'hotpaste_sw_purged';
+                    if (sessionStorage.getItem(flag) !== '1') {
+                        sessionStorage.setItem(flag, '1');
+                        window.location.reload();
+                    }
+                }
+            } catch (error) {
+                logService.warn('PWA', `Failed to clear legacy service worker: ${error}`);
+            }
+        })();
     });
 
     onDestroy(() => {

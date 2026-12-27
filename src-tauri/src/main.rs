@@ -4,6 +4,8 @@
 use std::env;
 
 fn main() {
+    app_lib::install_panic_hook();
+
     let args: Vec<String> = env::args().collect();
 
     // Check if we should run as a background hook worker

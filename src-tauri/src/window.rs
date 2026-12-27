@@ -98,13 +98,13 @@ pub(crate) async fn set_minimal_mode_tauri(
     #[cfg(target_os = "windows")]
     {
         let _ = window.set_shadow(false);
-        set_rounded_corners(&window);
         if minimal {
             resize_to_minimal(&window);
         } else {
             resize_to_90_percent(&window);
         }
         let _ = window.center();
+        set_rounded_corners(&window);
     }
     Ok(())
 }

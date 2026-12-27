@@ -9,8 +9,11 @@
   let value = $state("");
 
   $effect(() => {
-    if (prompt && !value) {
-      value = prompt.placeholder || "";
+    if (prompt) {
+      value = "";
+      queueMicrotask(() => {
+        document.getElementById("prompt-input")?.focus();
+      });
     }
   });
 
@@ -30,14 +33,19 @@
   function onKeydown(e: KeyboardEvent) {
     if (!prompt) return;
     if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
       handleCancel();
     } else if (e.key === "Enter" && value.trim()) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button")) return;
+      e.preventDefault();
       handleConfirm();
     }
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydowncapture={onKeydown} />
 
 {#if prompt}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -55,8 +63,18 @@
         <Input
           id="prompt-input"
           bind:value
-          placeholder="Введіть назву..."
+          placeholder={prompt.placeholder || "Введіть назву..."}
           testId="prompt-input-field"
+          onkeydown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              handleCancel();
+            } else if (e.key === "Enter" && value.trim()) {
+              e.preventDefault();
+              handleConfirm();
+            }
+          }}
         />
       </div>
 

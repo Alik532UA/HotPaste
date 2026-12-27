@@ -30,18 +30,25 @@ class StartMenuState {
     const stored = storage.get("hotpaste-start-assignments");
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
+        const parsed: unknown = JSON.parse(stored);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return;
+        }
+        const record = parsed as Record<string, unknown>;
         // Migration: if it's old format (string), convert to ShortcutInfo
-        for (const key in parsed) {
-          if (typeof parsed[key] === "string") {
-            parsed[key] = {
-              name: parsed[key].split(".")[0],
-              path: parsed[key],
+        for (const key in record) {
+          const val = record[key];
+          if (typeof val === "string") {
+            record[key] = {
+              name: val.split(".")[0],
+              path: val,
               type: "local",
             };
+          } else if (!val || typeof val !== "object") {
+            delete record[key];
           }
         }
-        this.assignments = parsed;
+        this.assignments = record as Record<string, ShortcutInfo>;
       } catch (err) {
         logService.error("startMenu", "Failed to parse assignments", err);
       }
@@ -96,8 +103,10 @@ class StartMenuState {
   }
 
   private async loadAssignmentIcons() {
+    if (!isTauriRuntime()) return;
     const pathsToFetch = Object.values(this.assignments)
       .filter((a) => {
+        if (!a || typeof a.path !== "string") return false;
         // Skip if icon already exists
         if (a.icon) return false;
 

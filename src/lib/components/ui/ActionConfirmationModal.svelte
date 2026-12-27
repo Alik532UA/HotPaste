@@ -8,8 +8,12 @@
   const confirmation = $derived(uiState.activeActionConfirmation);
 
   function handleConfirm() {
-    confirmation?.onConfirm();
-    uiState.closeActionConfirmation();
+    const done = confirmation;
+    done?.onConfirm();
+    // Do not close a follow-up confirmation opened by onConfirm
+    if (uiState.activeActionConfirmation === done) {
+      uiState.closeActionConfirmation();
+    }
   }
 
   function handleCancel() {
@@ -22,6 +26,8 @@
     
     // If Escape is pressed, cancel
     if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
       handleCancel();
       return;
     }
@@ -34,7 +40,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydowncapture={onKeydown} />
 
 {#if confirmation}
   <!-- svelte-ignore a11y_no_static_element_interactions -->

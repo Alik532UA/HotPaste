@@ -46,17 +46,35 @@
         isOpen = false;
     }
 
-    // Close on click outside
+    // Reset open dropdown when switching back to full view
+    $effect(() => {
+        if (!isCompact) {
+            isOpen = false;
+        }
+    });
+
+    // Close on click outside (capture phase so draggable tabs/cards cannot swallow it)
     function handleClickOutside(node: HTMLElement) {
-        const handleClick = (event: MouseEvent) => {
-            if (node && !node.contains(event.target as Node) && !event.defaultPrevented) {
+        const handleOutside = (event: Event) => {
+            if (isOpen && node && !node.contains(event.target as Node)) {
                 isOpen = false;
             }
         };
-        document.addEventListener('click', handleClick, true);
+        const handleEscape = (event: KeyboardEvent) => {
+            if (isOpen && event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                isOpen = false;
+            }
+        };
+        document.addEventListener('mousedown', handleOutside, true);
+        document.addEventListener('touchstart', handleOutside, { capture: true, passive: true });
+        document.addEventListener('keydown', handleEscape, true);
         return {
             destroy() {
-                document.removeEventListener('click', handleClick, true);
+                document.removeEventListener('mousedown', handleOutside, true);
+                document.removeEventListener('touchstart', handleOutside, true);
+                document.removeEventListener('keydown', handleEscape, true);
             }
         };
     }

@@ -17,6 +17,7 @@
   import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { t } from "../i18n";
+  import IconRenderer from "./ui/IconRenderer.svelte";
 
   const appState = getState();
   const contextMenu = $derived(appState.activeContextMenu);
@@ -34,31 +35,71 @@
 
   let menuElement = $state<HTMLElement | null>(null);
 
-  // Close on click outside
-  function handleOutsideClick(e: MouseEvent) {
+  // Close on click outside (capture phase so draggable tabs/cards calling
+  // stopPropagation on mousedown cannot swallow the dismissal click)
+  function handleOutsideClick(e: Event) {
     if (menuElement && !menuElement.contains(e.target as Node)) {
       closeContextMenu();
     }
   }
 
-  // Adjust menu position if it goes off screen
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && contextMenu) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeContextMenu();
+    }
+  }
+
+  function handleWindowResize() {
+    if (contextMenu) closeContextMenu();
+  }
+
+  // Adjust menu position if it goes off screen, clamped inside viewport bounds
   let position = $derived.by(() => {
     if (!contextMenu) return { x: 0, y: 0 };
-    
+
+    const margin = 8;
+    const menuWidth = menuElement?.offsetWidth || 230;
+    const menuHeight = menuElement?.offsetHeight || 280;
+
     let x = contextMenu.x;
     let y = contextMenu.y;
-    
-    // Crude screen edge detection
-    if (x > window.innerWidth - 220) x -= 200;
-    if (y > window.innerHeight - 300) y -= 280;
-    
-    return { x, y };
+
+    if (x + menuWidth > window.innerWidth - margin) {
+      x = Math.max(margin, window.innerWidth - menuWidth - margin);
+    }
+    if (y + menuHeight > window.innerHeight - margin) {
+      y = Math.max(margin, window.innerHeight - menuHeight - margin);
+    }
+
+    return { x: Math.max(margin, x), y: Math.max(margin, y) };
   });
 
+  // Check if submenus should open to the left instead of right
+  const flipSubmenuLeft = $derived(
+    position.x + (menuElement?.offsetWidth || 230) + 200 > window.innerWidth,
+  );
+
+  // Available snippet tabs to move a card to (excluding active tab and keyboard tabs)
+  const moveTargets = $derived(
+    appState.tabs.filter(
+      (t_item) =>
+        t_item.path !== appState.activeTab?.path && t_item.type === "snippets",
+    ),
+  );
+
   onMount(() => {
-    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("mousedown", handleOutsideClick, true);
+    document.addEventListener("touchstart", handleOutsideClick, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("resize", handleWindowResize);
     return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("mousedown", handleOutsideClick, true);
+      document.removeEventListener("touchstart", handleOutsideClick, true);
+      window.removeEventListener("resize", handleWindowResize);
     };
   });
 
@@ -74,6 +115,8 @@
     closeContextMenu();
   }
 </script>
+
+<svelte:window onkeydowncapture={handleWindowKeydown} />
 
 {#if contextMenu}
   <div
@@ -172,15 +215,13 @@
         <span>{t.menu.move}</span>
         <ChevronRight size={14} class="arrow-icon" />
         
-        <div class="submenu" role="menu" data-testid="submenu-move">
-          {#each appState.tabs as t_item}
-            {#if t_item.path !== card.filePath.split('/').slice(0, -1).join('/') && !(t_item.path === '__root__' && card.filePath.startsWith('__root__/'))}
-              <button class="menu-item" onclick={() => handleMove(t_item.path)} role="menuitem" data-testid="submenu-item-move-to" data-tab-path={t_item.path}>
-                <span>{#if t_item.icon}{t_item.icon}{:else}<Folder size={14} />{/if} {t_item.name}</span>
-              </button>
-            {/if}
+        <div class="submenu" class:flip-left={flipSubmenuLeft} role="menu" data-testid="submenu-move">
+          {#each moveTargets as t_item}
+            <button class="menu-item" onclick={() => handleMove(t_item.path)} role="menuitem" data-testid="submenu-item-move-to" data-tab-path={t_item.path}>
+              <span class="submenu-tab-label">{#if t_item.icon}<IconRenderer icon={t_item.icon} size={14} />{:else}<Folder size={14} />{/if} {t_item.name}</span>
+            </button>
           {/each}
-          {#if appState.tabs.length <= 1}
+          {#if moveTargets.length === 0}
               <div class="menu-item disabled" role="menuitem" aria-disabled="true">{t.menu.moveTarget}</div>
           {/if}
         </div>
@@ -192,20 +233,20 @@
         <span>{t.menu.nudge}</span>
         <ChevronRight size={14} class="arrow-icon" />
         
-        <div class="submenu nudge-submenu" role="menu" data-testid="submenu-nudge">
+        <div class="submenu nudge-submenu" class:flip-left={flipSubmenuLeft} role="menu" data-testid="submenu-nudge">
           <div class="nudge-grid">
-            <button class="nudge-btn" onclick={() => moveCardRelative(card, -3)} title="{t.menu.nudgeUp} (3)" data-testid="nudge-up">
+            <button type="button" class="nudge-btn" onclick={() => moveCardRelative(card, -3)} title="{t.menu.nudgeUp} (3)" data-testid="nudge-up">
               <ChevronUp size={16} />
             </button>
             <div class="nudge-row">
-              <button class="nudge-btn" onclick={() => moveCardRelative(card, -1)} title={t.menu.nudgeLeft} data-testid="nudge-left">
+              <button type="button" class="nudge-btn" onclick={() => moveCardRelative(card, -1)} title={t.menu.nudgeLeft} data-testid="nudge-left">
                 <ChevronLeft size={16} />
               </button>
-              <button class="nudge-btn" onclick={() => moveCardRelative(card, 1)} title={t.menu.nudgeRight} data-testid="nudge-right">
+              <button type="button" class="nudge-btn" onclick={() => moveCardRelative(card, 1)} title={t.menu.nudgeRight} data-testid="nudge-right">
                 <ChevronRight size={16} />
               </button>
             </div>
-            <button class="nudge-btn" onclick={() => moveCardRelative(card, 3)} title="{t.menu.nudgeDown} (3)" data-testid="nudge-down">
+            <button type="button" class="nudge-btn" onclick={() => moveCardRelative(card, 3)} title="{t.menu.nudgeDown} (3)" data-testid="nudge-down">
               <ChevronDown size={16} />
             </button>
           </div>
@@ -241,7 +282,8 @@
       <button 
         class="menu-item danger" 
         class:disabled={tab.path === '__root__'}
-        onclick={() => handleAction(() => deleteTab(tab))}
+        disabled={tab.path === '__root__'}
+        onclick={() => { if (tab.path !== '__root__') handleAction(() => deleteTab(tab)); }}
         role="menuitem"
         aria-disabled={tab.path === '__root__'}
         data-testid="menu-item-tab-delete"
@@ -360,6 +402,17 @@
     padding: 6px;
     box-shadow: var(--shadow-lg);
     animation: menuAppear 0.2s ease-out;
+  }
+
+  .submenu.flip-left {
+    left: auto;
+    right: calc(100% + 2px);
+  }
+
+  .submenu-tab-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
 
   /* Nudge controls */

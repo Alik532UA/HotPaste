@@ -1,7 +1,15 @@
-<script lang="ts">
+<script lang="ts" module>
   import type { Component } from "svelte";
   import type { LucideProps } from "@lucide/svelte";
+
+  const lucideIconModules = import.meta.glob<{ default: Component<LucideProps> }>(
+    "/node_modules/@lucide/svelte/dist/icons/*.js",
+  );
+</script>
+
+<script lang="ts">
   import { iconService } from "../../services/iconService.svelte";
+  import { logService } from "../../services/logService.svelte";
   
   interface Props {
     icon: string | null | undefined;
@@ -24,6 +32,7 @@
   let localUrl = $state<string | null>(null);
 
   $effect(() => {
+    let cancelled = false;
     LucideIcon = null;
     localUrl = null;
 
@@ -40,10 +49,12 @@
             localUrl = iconService.iconCache[icon];
         } else {
             iconService.getLocalIconUrl(icon).then(url => {
-                localUrl = url;
+                if (!cancelled) localUrl = url;
             });
         }
-        return;
+        return () => {
+            cancelled = true;
+        };
     }
 
     if (icon.length > 100 && !icon.includes(' ') && !icon.includes(':') && !icon.includes('/')) {
@@ -51,24 +62,20 @@
         return;
     }
 
-    if (rawIconName && !rawIconName.includes('/') && !rawIconName.includes(':') && rawIconName.length > 2 && rawIconName.length <= 100) {
+    if (rawIconName && /^[A-Za-z][A-Za-z0-9]*$/.test(rawIconName) && rawIconName.length <= 100) {
         const kebabName = toKebabCase(rawIconName);
-        
-        // Use eager: false to load as separate chunks. 
-        // Vite knows how to resolve '@lucide/svelte/dist/icons/*.js'
-        const icons = import.meta.glob<{ default: Component<LucideProps> }>('/node_modules/@lucide/svelte/dist/icons/*.js');
         const path = `/node_modules/@lucide/svelte/dist/icons/${kebabName}.js`;
         
-        if (icons[path]) {
-            icons[path]().then((module) => {
-                LucideIcon = module.default;
+        if (lucideIconModules[path]) {
+            lucideIconModules[path]().then((module) => {
+                if (!cancelled) LucideIcon = module.default;
             }).catch((err) => {
-                console.error(`Failed to load icon: ${kebabName}`, err);
+                logService.error("icons", `Failed to load icon: ${kebabName}`, err);
             });
-        } else {
-            // If the absolute path doesn't work, try to debug
-            // console.warn(`Icon path not found in glob: ${path}`);
         }
+        return () => {
+            cancelled = true;
+        };
     }
   });
 

@@ -412,7 +412,7 @@
     in:fly={{ y: 20, delay: 100 }}
     data-tauri-drag-region={!uiState.activeProgramPicker ? "" : undefined}
     data-testid="keyboard-body"
-    style="--kb-aspect: {layoutInfo.aspect}; --key-height: {layoutInfo.keyHeightCqi}cqi; --qwerty-width: {layoutInfo.qwertyWidth}cqi; --numpad-width: {layoutInfo.numpadWidth}cqi; --key-gap: {layoutInfo.gap}cqi; --block-gap: {layoutInfo.blockGap}cqi; --f-margin: {layoutInfo.fRowMargin}cqi;"
+    style="--scale: {uiState.scale}; --kb-aspect: {layoutInfo.aspect}; --key-height: {layoutInfo.keyHeightCqi}cqi; --qwerty-width: {layoutInfo.qwertyWidth}cqi; --numpad-width: {layoutInfo.numpadWidth}cqi; --key-gap: {layoutInfo.gap}cqi; --block-gap: {layoutInfo.blockGap}cqi; --f-margin: {layoutInfo.fRowMargin}cqi;"
   >
     <div
       class="keyboard-layout-wrapper"
@@ -508,7 +508,8 @@
     align-items: center;
     justify-content: center;
     padding: 2%;
-    pointer-events: none;
+    pointer-events: auto;
+    overflow: auto;
     container-type: size;
   }
 
@@ -517,11 +518,12 @@
   }
 
   .keyboard-body {
-    width: min(95%, calc(92cqh * var(--kb-aspect)));
-    max-width: 1200px;
+    width: calc(min(95%, calc(92cqh * var(--kb-aspect))) * var(--scale, 1));
+    max-width: calc(1200px * var(--scale, 1));
     height: auto;
-    max-height: 95cqh;
+    max-height: calc(95cqh * var(--scale, 1));
     aspect-ratio: var(--kb-aspect) / 1;
+    flex-shrink: 0;
     background: var(--color-bg-primary);
     backdrop-filter: var(--backdrop-filter);
     border: 1px solid var(--color-border);
@@ -530,13 +532,16 @@
     box-shadow: var(--shadow-lg);
     pointer-events: auto;
     transition:
+      width 0.12s ease-out,
+      max-width 0.12s ease-out,
+      max-height 0.12s ease-out,
       transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
       opacity 0.3s ease;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin: 0 auto;
+    margin: auto;
     overflow: hidden;
     container-type: inline-size;
   }

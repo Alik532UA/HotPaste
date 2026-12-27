@@ -28,6 +28,7 @@
   let programs = $state<ShortcutInfo[]>([]);
   let isLoading = $state(false);
   let icons = $state<Record<string, string>>({});
+  let loadRequestId = 0;
 
   const isTauri = isTauriRuntime();
 
@@ -98,6 +99,7 @@
 
   async function loadPrograms() {
     if (!context) return;
+    const reqId = ++loadRequestId;
     if (activeTab === "url" || activeTab === "commands") {
         programs = activeTab === "commands" ? [...SYSTEM_COMMANDS, ...SYSTEM_FOLDERS] : [];
         isLoading = false;
@@ -120,23 +122,27 @@
         case "start": result = await invoke<ShortcutInfo[]>("get_system_shortcuts"); break;
         case "system": result = await invoke<ShortcutInfo[]>("get_system_apps"); break;
       }
+      if (reqId !== loadRequestId) return;
       programs = result;
-      loadIconsChunked(result.map(p => p.path));
+      loadIconsChunked(result.map(p => p.path), reqId);
     } catch (err) {
+      if (reqId !== loadRequestId) return;
       logService.error("icons", "Failed to load programs", err);
     } finally {
-      isLoading = false;
+      if (reqId === loadRequestId) isLoading = false;
     }
   }
 
-  async function loadIconsChunked(paths: string[]) {
+  async function loadIconsChunked(paths: string[], reqId: number) {
     if (paths.length === 0 || !isTauri) return;
     const CHUNK_SIZE = 5;
     const allPaths = [...paths];
     for (let i = 0; i < allPaths.length; i += CHUNK_SIZE) {
+      if (reqId !== loadRequestId || !context) return;
       const chunk = allPaths.slice(i, i + CHUNK_SIZE);
       try {
         const batch: [string, string][] = await invoke("get_shortcut_icons_batch", { paths: chunk });
+        if (reqId !== loadRequestId || !context) return;
         const newIcons = { ...icons };
         batch.forEach(([path, b64]) => {
           newIcons[path] = `data:image/png;base64,${b64}`;
@@ -189,7 +195,7 @@
   function handleAddUrl() {
     if (context && customUrl.trim()) {
         let url = customUrl.trim();
-        if (!url.startsWith('http') && !url.includes('://')) {
+        if (!/^https?:\/\//i.test(url) && !url.includes('://')) {
             url = 'https://' + url;
         }
         prepareSelection({
@@ -269,7 +275,12 @@
   );
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") handleClose();
+    if (!context || uiState.activeIconPicker) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleClose();
+    }
   }
 </script>
 

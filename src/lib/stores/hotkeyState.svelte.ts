@@ -56,7 +56,7 @@ async function quickPasteFromClipboard() {
     fileName: "",
     filePath: tempId,
     content: text,
-    extension: "txt",
+    extension: ".txt",
     displayName: null,
     hotkey: "",
     icon: null,
@@ -134,8 +134,10 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
     return false;
   }
 
-  // Handle Snippets Tab
-  const cards = activeTab.cards.filter((c) => c.hotkey === code);
+  // Handle Snippets Tab (skip missing ghost cards so we never copy placeholder text)
+  const cards = activeTab.cards.filter(
+    (c) => c.hotkey === code && !c.isMissing,
+  );
   if (cards.length === 0) return false;
 
   if (cards.length > 1) {
@@ -189,9 +191,10 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
 
   if (isInput || event.defaultPrevented) return;
 
-  // 2. Block hotkeys when modals are open
+  // 2. Block hotkeys when modals or context menu are open
   if (
     uiState.editingCardPath ||
+    uiState.activeContextMenu ||
     uiState.activeSettingsCard ||
     uiState.activeSettingsTab ||
     uiState.isGlobalSettingsOpen ||
@@ -199,7 +202,8 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     uiState.activeHotkeyConflict ||
     uiState.activeIconPicker ||
     uiState.activeProgramPicker ||
-    uiState.activeActionConfirmation
+    uiState.activeActionConfirmation ||
+    uiState.activePrompt
   )
     return;
   if (!fsState.isConnected) return;

@@ -31,7 +31,7 @@
   function handleMove(fromData: DragData, toData: DragData) {
     if (typeof fromData === 'number' && typeof toData === 'number') {
         // Tab reordering
-        if (appState.tabs[toData].path === "__root__") return;
+        if (appState.tabs[toData]?.path === "__root__") return;
         moveTab(fromData, toData);
     }
   }
@@ -41,7 +41,7 @@
         // Tab reordering complete
         logService.log('dnd', `TabBar: handleDrop from ${fromData} to ${toData}`);
         saveTabOrder();
-    } else if (typeof fromData === 'object' && typeof toData === 'string') {
+    } else if (fromData && typeof fromData === 'object' && typeof toData === 'string') {
         // Card dropped on a tab
         logService.log('dnd', `TabBar: Moving card ${fromData.name} to tab ${toData}`);
         moveCardToTab(fromData, toData);

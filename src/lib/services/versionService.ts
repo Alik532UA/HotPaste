@@ -16,11 +16,24 @@ const RELEASES_URL = "https://github.com/Alik532UA/HotPaste/releases/latest";
 
 /** Порівняння версій (повертає true, якщо v1 > v2) */
 function isNewer(v1: string, v2: string): boolean {
-  const p1 = v1.split(".").map(Number);
-  const p2 = v2.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    if (p1[i] > p2[i]) return true;
-    if (p1[i] < p2[i]) return false;
+  if (typeof v1 !== "string" || typeof v2 !== "string") return false;
+  const parse = (v: string) =>
+    v
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((part) => {
+        const n = parseInt(part, 10);
+        return Number.isFinite(n) ? n : 0;
+      });
+  const p1 = parse(v1);
+  const p2 = parse(v2);
+  const len = Math.max(p1.length, p2.length, 3);
+  for (let i = 0; i < len; i++) {
+    const a = p1[i] ?? 0;
+    const b = p2[i] ?? 0;
+    if (a > b) return true;
+    if (a < b) return false;
   }
   return false;
 }
@@ -81,7 +94,8 @@ async function checkVersionFile() {
     // Якщо версія на сервері новіша за ту, що збережена в браузері
     if (isNewer(serverV, localV)) {
       const refusedV = storage.get(REFUSED_V_KEY);
-      const refusedAt = parseInt(storage.get(REFUSED_AT_KEY) || "0");
+      const parsedRefusedAt = parseInt(storage.get(REFUSED_AT_KEY) || "0", 10);
+      const refusedAt = Number.isFinite(parsedRefusedAt) ? parsedRefusedAt : 0;
       const now = Date.now();
 
       // Пропонуємо оновлення, якщо:

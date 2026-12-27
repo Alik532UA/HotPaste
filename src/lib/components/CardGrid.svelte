@@ -56,7 +56,13 @@
   }
 
   function handleMove(fromCard: DragData, toCard: DragData) {
-    if (typeof fromCard !== "object" || typeof toCard !== "object") return;
+    if (
+      !fromCard ||
+      typeof fromCard !== "object" ||
+      !toCard ||
+      typeof toCard !== "object"
+    )
+      return;
     if (fromCard.id === toCard.id) return;
     
     const fromIdx = getGlobalIndex(fromCard);
@@ -69,7 +75,7 @@
 
   function handleDrop(fromData: DragData, target: DragData) {
     // Check if it's a card fromData
-    if (typeof fromData === 'object') {
+    if (fromData && typeof fromData === 'object') {
         if (typeof target === 'string') {
             // Dropped on a folder header
             const folderName = target === 'Root' ? null : target;

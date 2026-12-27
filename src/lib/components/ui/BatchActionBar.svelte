@@ -3,18 +3,60 @@
   import { getState, deleteSelectedCards, moveSelectedCardsToTab, clearSelection } from "../../stores/appState.svelte";
   import { t } from "../../i18n";
   import { fly } from "svelte/transition";
+  import { onMount } from "svelte";
 
   const appState = getState();
   const selectedCount = $derived(appState.selectedCardIds.size);
   const isSelectionMode = $derived(appState.isSelectionMode);
+  const moveTargets = $derived(
+    appState.tabs.filter(
+      (tab) => tab.path !== appState.activeTab?.path && tab.type === "snippets",
+    ),
+  );
   
   let showMoveMenu = $state(false);
+  let moveWrapperEl = $state<HTMLElement | null>(null);
+
+  // Close move menu whenever selection is emptied or mode turns off
+  $effect(() => {
+    if (selectedCount === 0 || !isSelectionMode) {
+      showMoveMenu = false;
+    }
+  });
+
+  function handleOutsideClick(e: Event) {
+    if (showMoveMenu && moveWrapperEl && !moveWrapperEl.contains(e.target as Node)) {
+      showMoveMenu = false;
+    }
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && showMoveMenu) {
+      e.preventDefault();
+      e.stopPropagation();
+      showMoveMenu = false;
+    }
+  }
+
+  onMount(() => {
+    document.addEventListener("mousedown", handleOutsideClick, true);
+    document.addEventListener("touchstart", handleOutsideClick, {
+      capture: true,
+      passive: true,
+    });
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick, true);
+      document.removeEventListener("touchstart", handleOutsideClick, true);
+    };
+  });
 
   function handleMove(tabPath: string) {
     moveSelectedCardsToTab(tabPath);
     showMoveMenu = false;
   }
 </script>
+
+<svelte:window onkeydowncapture={handleKeydown} />
 
 {#if isSelectionMode || selectedCount > 0}
   <div class="batch-action-bar" transition:fly={{ y: 100, duration: 300 }} data-testid="batch-action-bar">
@@ -26,11 +68,11 @@
     </div>
 
     <div class="actions" data-testid="batch-actions">
-      <div class="move-wrapper" data-testid="batch-move-wrapper">
+      <div class="move-wrapper" bind:this={moveWrapperEl} data-testid="batch-move-wrapper">
         <button 
           class="action-btn move" 
           onclick={() => showMoveMenu = !showMoveMenu}
-          disabled={selectedCount === 0}
+          disabled={selectedCount === 0 || moveTargets.length === 0}
           data-testid="btn-batch-move"
         >
           <MoveRight size={18} />
@@ -39,17 +81,15 @@
 
         {#if showMoveMenu && selectedCount > 0}
           <div class="move-menu" data-testid="batch-move-menu">
-            {#each appState.tabs as tab}
-              {#if tab.path !== appState.activeTab?.path}
-                <button 
-                  class="menu-item" 
-                  onclick={() => handleMove(tab.path)}
-                  data-testid={`batch-move-item-${tab.path}`}
-                  data-tab-path={tab.path}
-                >
-                  {tab.name}
-                </button>
-              {/if}
+            {#each moveTargets as tab}
+              <button 
+                class="menu-item" 
+                onclick={() => handleMove(tab.path)}
+                data-testid={`batch-move-item-${tab.path}`}
+                data-tab-path={tab.path}
+              >
+                {tab.name}
+              </button>
             {/each}
           </div>
         {/if}

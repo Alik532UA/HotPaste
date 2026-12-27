@@ -12,13 +12,20 @@
   function handleClick() {
     startNewCardCreation(subfolder === 'Root' ? null : subfolder);
   }
+  function handleKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleClick();
+    }
+  }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div 
   class="add-card snippet-card interactive" 
   onclick={handleClick}
+  onkeydown={handleKeydown}
+  role="button"
+  tabindex="0"
   title={t.tabs.emptyHint}
   data-testid="add-snippet-card-{subfolder || 'root'}"
 >

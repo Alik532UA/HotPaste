@@ -9,18 +9,19 @@
 
   let { text, query }: Props = $props();
 
-  const parts = $derived(() => {
-    if (!query.trim()) return [text];
-    
+  const trimmedQuery = $derived(query.trim());
+  const parts = $derived.by(() => {
+    if (!trimmedQuery) return [text];
+
     // Escape special regex characters
-    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedQuery = trimmedQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escapedQuery})`, 'gi');
     return text.split(regex);
   });
 </script>
 
-{#each parts() as part}
-  {#if part.toLowerCase() === query.toLowerCase()}
+{#each parts as part}
+  {#if trimmedQuery && part.toLowerCase() === trimmedQuery.toLowerCase()}
     <mark class="highlight">{part}</mark>
   {:else}
     {part}

@@ -1,25 +1,36 @@
 /**
  * focusTrap — Svelte action to keep focus within an element.
  */
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function focusTrap(node: HTMLElement) {
-  const focusableElements = node.querySelectorAll(
-    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-  );
-  const firstElement = focusableElements[0] as HTMLElement;
-  const lastElement = focusableElements[
-    focusableElements.length - 1
-  ] as HTMLElement;
+  function getFocusable(): HTMLElement[] {
+    return Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key !== "Tab") return;
 
+    const focusableElements = getFocusable();
+    if (focusableElements.length === 0) return;
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+
     if (e.shiftKey) {
-      if (document.activeElement === firstElement) {
+      if (
+        document.activeElement === firstElement ||
+        !node.contains(document.activeElement)
+      ) {
         lastElement.focus();
         e.preventDefault();
       }
     } else {
-      if (document.activeElement === lastElement) {
+      if (
+        document.activeElement === lastElement ||
+        !node.contains(document.activeElement)
+      ) {
         firstElement.focus();
         e.preventDefault();
       }
@@ -29,12 +40,14 @@ export function focusTrap(node: HTMLElement) {
   node.addEventListener("keydown", handleKeydown);
 
   // Auto focus first element
-  if (firstElement) {
-    setTimeout(() => firstElement.focus(), 50);
-  }
+  const focusTimer = setTimeout(() => {
+    const firstElement = getFocusable()[0];
+    if (firstElement && node.isConnected) firstElement.focus();
+  }, 50);
 
   return {
     destroy() {
+      clearTimeout(focusTimer);
       node.removeEventListener("keydown", handleKeydown);
     },
   };

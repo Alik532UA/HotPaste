@@ -55,18 +55,27 @@
 
   // Handle physical key press while modal is open
   function onKeydown(e: KeyboardEvent) {
+    if (!card) return;
+    if (e.code === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleClose();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (CARD_CODES.includes(e.code)) {
       e.preventDefault();
+      e.stopPropagation();
       handleSelect(e.code);
-    } else if (e.code === "Escape") {
-      handleClose();
     } else if (e.code === "Delete" || e.code === "Backspace") {
+      e.preventDefault();
+      e.stopPropagation();
       handleClear();
     }
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydowncapture={onKeydown} />
 
 {#if card}
   <!-- svelte-ignore a11y_no_static_element_interactions -->

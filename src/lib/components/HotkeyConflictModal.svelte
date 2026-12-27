@@ -18,7 +18,18 @@
   function handleClose() {
     closeHotkeyConflict();
   }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (!conflict) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleClose();
+    }
+  }
 </script>
+
+<svelte:window onkeydowncapture={onKeydown} />
 
 {#if conflict}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -83,7 +94,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
+    z-index: 3000;
     padding: 20px;
   }
 

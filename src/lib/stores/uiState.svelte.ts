@@ -20,8 +20,14 @@ let toastMessage = $state("");
 let toastKind = $state<ToastKind>("success");
 let toastVisible = $state(false);
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+let flashTimeout: ReturnType<typeof setTimeout> | null = null;
 
-let scale = $state(1.0);
+const savedScale = configState.config.scale;
+let scale = $state(
+  typeof savedScale === "number" && Number.isFinite(savedScale)
+    ? Math.max(0.5, Math.min(2.0, savedScale))
+    : 1.0,
+);
 let searchQuery = $state("");
 let editingCardPath = $state("");
 let flashingCardPath = $state("");
@@ -305,15 +311,18 @@ function showToast(message: string, kind: ToastKind = "success"): void {
   toastTimeout = setTimeout(
     () => {
       toastVisible = false;
+      toastTimeout = null;
     },
     kind === "error" ? 4000 : 1500,
   );
 }
 
 function showFlash(cardPath: string): void {
+  if (flashTimeout) clearTimeout(flashTimeout);
   flashingCardPath = cardPath;
-  setTimeout(() => {
+  flashTimeout = setTimeout(() => {
     flashingCardPath = "";
+    flashTimeout = null;
   }, 400);
 }
 

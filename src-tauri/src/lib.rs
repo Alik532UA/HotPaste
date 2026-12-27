@@ -42,11 +42,14 @@ use window::{
     set_rounded_corners, toggle_window,
 };
 
-use std::io::{BufRead, BufReader};
+use std::fs::{create_dir_all, OpenOptions};
+use std::io::{BufRead, BufReader, Write};
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WindowEvent};
@@ -54,27 +57,78 @@ use tauri::{Manager, WindowEvent};
 /// Гак клавіатури як окремий процес — точка входу для `--hook-worker`.
 pub use hook::{run_hook_worker, HotkeyTarget};
 
+/// Шлях до журналу падінь поруч із логами `tauri-plugin-log`.
+fn crash_log_path() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            return Some(
+                PathBuf::from(local_app_data)
+                    .join("com.hotpaste.app")
+                    .join("logs")
+                    .join("crash.log"),
+            );
+        }
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|dir| dir.join("crash.log")))
+}
+
+/// Записує паніки у файл `crash.log`, бо у release-збірці Windows
+/// (`windows_subsystem = "windows"`) `stderr` губиться безслідно —
+/// зокрема якщо падіння сталося ще до ініціалізації `tauri-plugin-log`.
+pub fn install_panic_hook() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(path) = crash_log_path() {
+            if let Some(parent) = path.parent() {
+                let _ = create_dir_all(parent);
+            }
+            if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let role = if std::env::args().any(|a| a == "--hook-worker") {
+                    "hook-worker"
+                } else {
+                    "main"
+                };
+                let _ = writeln!(file, "[unix={ts}][{role}][PANIC] {info}");
+            }
+        }
+        default_hook(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    /*
+     * `tauri-plugin-updater` падає панікою ще під час ініціалізації, якщо в
+     * конфігу немає секції `plugins.updater` (вона додається накладкою
+     * `tauri.conf.release.json`). Тож у локальних збірках без цієї накладки
+     * плагін пропускаємо, а фронтенд (`desktopUpdate.ts`) штатно ловить
+     * помилку виклику `check()` і переходить на запасний шлях.
+     */
+    let has_updater_config = context
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .is_some_and(|v| v.is_object());
+
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_process::init())
-        /*
-         * Плагін оновлення реєструється ЗАВЖДИ, а налаштований — не завжди.
-         *
-         * Адреси й відкритий ключ приходять із `tauri.conf.release.json`, який
-         * накладається лише в релізній збірці. У збірці з дерева розробника
-         * їх немає, і `check()` віддає помилку — це нормальний стан, а не
-         * поломка: фронтенд ловить її й тихо переходить на свій старий шлях
-         * (`app-version.json`), тобто просто каже, що версія нова, і не
-         * вдає, ніби вміє її поставити.
-         *
-         * Реєструвати умовно було б гірше: різниця між збірками стала б
-         * різницею в НАБОРІ КОМАНД, і виклик із фронтенда падав би з «unknown
-         * command», що читається як зламаний застосунок.
-         */
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    if has_updater_config {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
+    builder
         .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
         // Дозвіл на обрану теку переживає перезапуск. Після `fs`: зберігає її область.
@@ -236,6 +290,6 @@ pub fn run() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("e");
 }

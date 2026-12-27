@@ -47,9 +47,18 @@
 
   $effect(() => {
     if (card.extension === ".md") {
-      renderMarkdown(card.content).then((html) => {
-        renderedMarkdown = sanitize(html);
+      let cancelled = false;
+      const content = card.content;
+      renderMarkdown(content).then((html) => {
+        if (!cancelled) {
+          renderedMarkdown = html;
+        }
       });
+      return () => {
+        cancelled = true;
+      };
+    } else {
+      renderedMarkdown = "";
     }
   });
 
@@ -234,6 +243,7 @@
   }
 
   function startEditing() {
+    if (card.isMissing) return;
     if (card.notUtf8) {
       // Сказати до правки, а не коли текст уже набрано.
       showToast(new NotUtf8Error(card.fileName).message, "error");
@@ -252,6 +262,7 @@
   function cancelEditing() {
     logService.log("ui", `Cancelling edit (local): ${card.name}`);
     isEditing = false;
+    isMaximized = false;
     editContent = "";
     stopEditingCard(); // Sync to global state
 
@@ -275,6 +286,7 @@
       await saveCard(card, editContent);
       logService.log("ui", `Save done (local): ${card.name}`);
       isEditing = false;
+      isMaximized = false;
       editContent = "";
       stopEditingCard(); // Sync to global state
     } catch (err) {

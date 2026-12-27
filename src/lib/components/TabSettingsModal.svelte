@@ -6,6 +6,7 @@
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import { t } from "../i18n";
+  import { logService } from "../services/logService.svelte";
 
   const appState = getState();
   const tab = $derived(appState.activeSettingsTab);
@@ -53,14 +54,18 @@
 
   async function handleSave() {
     if (tab) {
-      await saveTabSettings(tab, {
-        displayName: displayName || null,
-        icon: icon || null,
-        color: color || null,
-        type: type,
-        keyboardLayout: type === 'keyboard' ? keyboardLayout : undefined,
-      }, path);
-      closeTabSettings();
+      try {
+        await saveTabSettings(tab, {
+          displayName: displayName || null,
+          icon: icon || null,
+          color: color || null,
+          type: type,
+          keyboardLayout: type === 'keyboard' ? keyboardLayout : undefined,
+        }, path);
+        closeTabSettings();
+      } catch (error) {
+        logService.error('TabSettings', `Failed to save tab settings: ${error}`);
+      }
     }
   }
 
