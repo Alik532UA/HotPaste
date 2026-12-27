@@ -1,6 +1,23 @@
 <script lang="ts">
-  import { getState, closeTabSettings, saveTabSettings, openIconPicker } from "../stores/appState.svelte";
-  import { Layout, Type, Keyboard, Search } from "@lucide/svelte";
+  import {
+    getState,
+    closeTabSettings,
+    saveTabSettings,
+    resetTabAssignmentsDisplayMode,
+    openIconPicker,
+  } from "../stores/appState.svelte";
+  import { uiState } from "../stores/uiState.svelte";
+  import {
+    Layout,
+    Type,
+    Keyboard,
+    Search,
+    PanelsTopLeft,
+    Image,
+    EyeOff,
+    RotateCcw,
+  } from "@lucide/svelte";
+  import type { KeyDisplayMode } from "../types";
   import BaseModal from "./ui/BaseModal.svelte";
   import Input from "./ui/Input.svelte";
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";
@@ -24,6 +41,25 @@
     f13_f24: false,
     num_lock: false,
     navigation_pane: false,
+  });
+  let defaultDisplayMode = $state<KeyDisplayMode>("icon");
+
+  const displayModeOptions: {
+    id: KeyDisplayMode;
+    label: string;
+    icon: typeof PanelsTopLeft;
+  }[] = [
+    { id: "both", label: "Іконка + Текст", icon: PanelsTopLeft },
+    { id: "icon", label: "Тільки іконка", icon: Image },
+    { id: "text", label: "Тільки текст", icon: Type },
+    { id: "none", label: "Приховати", icon: EyeOff },
+  ];
+
+  const overrideCount = $derived.by(() => {
+    if (!tab?.assignments) return 0;
+    return Object.values(tab.assignments).filter(
+      (a) => a.displayMode && a.displayMode !== "default",
+    ).length;
   });
 
   /** Color presets */
@@ -57,9 +93,24 @@
           num_lock: tab.keyboardLayout?.num_lock ?? false,
           navigation_pane: tab.keyboardLayout?.navigation_pane ?? false,
         };
+        defaultDisplayMode = tab.defaultDisplayMode ?? "icon";
       });
     }
   });
+
+  function handleResetAllDisplayModes() {
+    if (!tab) return;
+    const target = tab;
+    const count = overrideCount;
+    uiState.openActionConfirmation({
+      title: "Скинути режими клавіш?",
+      message: `Усі ${count} клавіш перейдуть на режим за замовчуванням цієї вкладки.`,
+      total: 1,
+      onConfirm: () => {
+        void resetTabAssignmentsDisplayMode(target);
+      },
+    });
+  }
 
   async function handleSave() {
     if (tab) {
@@ -70,6 +121,8 @@
           color: color || null,
           type: type,
           keyboardLayout: type === 'keyboard' ? keyboardLayout : undefined,
+          defaultDisplayMode:
+            type === 'keyboard' ? defaultDisplayMode : undefined,
         }, path);
         closeTabSettings();
       } catch (error) {
@@ -132,6 +185,43 @@
             <span>Navigation Pane</span>
           </label>
         </div>
+      </div>
+
+      <div class="form-group" data-testid="form-group-default-display-mode">
+        <span class="label-text" data-testid="label-default-display-mode">
+          Режим відображення за замовчуванням
+        </span>
+        <div class="mode-grid" data-testid="default-display-mode-grid">
+          {#each displayModeOptions as opt}
+            {@const ModeIcon = opt.icon}
+            <button
+              type="button"
+              class="mode-option-btn"
+              class:active={defaultDisplayMode === opt.id}
+              onclick={() => (defaultDisplayMode = opt.id)}
+              data-testid={`btn-default-mode-${opt.id}`}
+            >
+              <ModeIcon size={15} />
+              <span>{opt.label}</span>
+            </button>
+          {/each}
+        </div>
+        {#if overrideCount > 0}
+          <div class="override-reset-row" data-testid="override-reset-row">
+            <span class="override-hint">
+              Індивідуальний режим у {overrideCount} клавіш
+            </span>
+            <button
+              type="button"
+              class="btn-reset-overrides"
+              onclick={handleResetAllDisplayModes}
+              data-testid="btn-reset-display-modes"
+            >
+              <RotateCcw size={13} />
+              <span>Скинути всі</span>
+            </button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -333,6 +423,75 @@
     width: 16px;
     height: 16px;
     accent-color: var(--color-accent-violet);
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .mode-option-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .mode-option-btn:hover {
+    background: var(--color-surface-3);
+    color: var(--color-text-primary);
+  }
+
+  .mode-option-btn.active {
+    border-color: var(--color-accent-violet);
+    background: color-mix(in srgb, var(--color-accent-violet) 16%, transparent);
+    color: var(--color-accent-violet);
+  }
+
+  .override-reset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  .override-hint {
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+  }
+
+  .btn-reset-overrides {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn-reset-overrides:hover {
+    border-color: var(--color-accent-violet);
+    color: var(--color-accent-violet);
+    background: color-mix(in srgb, var(--color-accent-violet) 10%, transparent);
   }
 
   .color-swatch {

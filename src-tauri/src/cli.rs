@@ -48,12 +48,13 @@ SUBCOMMANDS
   tab-layout <tab> [--f1-f12 bool] [--f13-f24 bool] [--numpad bool] [--nav bool]
                             configure keyboard tab layout modules
   tab-settings <tab> [--display-name S] [--icon S] [--color S] [--type snippets|keyboard]
+               [--default-display-mode icon|text|both|none]
                             update tab metadata without wiping other fields
   key-list <tab>            list hotkey assignments of a keyboard tab
   key-set <tab> <keyCode> --name <name> --path <path>
           [--type start|running|system|local|url|commands]
           [--label <customLabel>] [--icon <icon>]
-          [--display-mode icon|text|both|none] [--confirm-count 1..10]
+          [--display-mode default|icon|text|both|none] [--confirm-count 1..10]
                             assign a program or allowed URI to a keyboard key
   key-remove <tab> <keyCode>
                             remove a key assignment
@@ -469,13 +470,14 @@ fn api_commands_json() -> Value {
         {
             "id": "tab-settings",
             "mcpTool": "hotpaste_set_tab_settings",
-            "description": "Update tab displayName, icon, color, or type without clearing other fields.",
+            "description": "Update tab displayName, icon, color, type, or defaultDisplayMode without clearing other fields.",
             "params": {
                 "tab": "required tab folder name",
                 "displayName": "optional string or null",
                 "icon": "optional string or null",
                 "color": "optional string or null",
-                "type": "optional snippets | keyboard"
+                "type": "optional snippets | keyboard",
+                "defaultDisplayMode": "optional icon | text | both | none"
             }
         },
         {
@@ -496,7 +498,7 @@ fn api_commands_json() -> Value {
                 "type": "optional start | running | system | local | url | commands (default: start)",
                 "customLabel": "optional short label on the key",
                 "icon": "optional icon string or null",
-                "displayMode": "optional icon | text | both | none (default: both)",
+                "displayMode": "optional default | icon | text | both | none (omit/default to inherit tab defaultDisplayMode)",
                 "confirmCount": "optional integer 1..10 (default: 1)"
             }
         },
@@ -649,6 +651,7 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
         .and_then(|t| t.get("assignments"))
         .and_then(Value::as_object);
     let layout = tab.and_then(|t| t.get("keyboardLayout")).cloned();
+    let default_display_mode = tab.and_then(|t| t.get("defaultDisplayMode")).cloned();
 
     json!({
         "path": path,
@@ -659,7 +662,8 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
         "color": tab.and_then(|t| t.get("color")).cloned().unwrap_or(Value::Null),
         "cardCount": card_count,
         "assignmentCount": assignments.map_or(0, |a| a.len()),
-        "keyboardLayout": layout.unwrap_or(Value::Null)
+        "keyboardLayout": layout.unwrap_or(Value::Null),
+        "defaultDisplayMode": default_display_mode.unwrap_or(Value::Null)
     })
 }
 
@@ -847,6 +851,7 @@ fn set_tab_settings(
     icon: Option<Value>,
     color: Option<Value>,
     tab_type: Option<&str>,
+    default_display_mode: Option<&str>,
 ) -> Result<Value, String> {
     validate_tab_name(tab_name)?;
     let dir = tab_dir(root, tab_name);
@@ -856,6 +861,13 @@ fn set_tab_settings(
     if let Some(t) = tab_type {
         if !matches!(t, "snippets" | "keyboard") {
             return Err(format!("invalid tab type '{t}'"));
+        }
+    }
+    if let Some(m) = default_display_mode {
+        if !matches!(m, "icon" | "text" | "both" | "none") {
+            return Err(format!(
+                "invalid defaultDisplayMode '{m}' (expected icon, text, both, none)"
+            ));
         }
     }
     let mut cfg = read_config(root, tab_name)?;
@@ -871,6 +883,9 @@ fn set_tab_settings(
     }
     if let Some(t) = tab_type {
         tab_obj.insert("type".into(), json!(t));
+    }
+    if let Some(m) = default_display_mode {
+        tab_obj.insert("defaultDisplayMode".into(), json!(m));
     }
     write_config_atomic(root, tab_name, &cfg)?;
     sync_root_tab_entry(root, tab_name, &cfg)?;
@@ -919,9 +934,10 @@ fn set_key_assignment(
     }
     validate_shortcut_path(path, Some(stype))?;
 
-    let mode = display_mode.unwrap_or("both");
-    if !matches!(mode, "icon" | "text" | "both" | "none") {
-        return Err(format!("invalid displayMode '{mode}'"));
+    if let Some(mode) = display_mode {
+        if !matches!(mode, "default" | "icon" | "text" | "both" | "none") {
+            return Err(format!("invalid displayMode '{mode}'"));
+        }
     }
     let count = confirm_count.unwrap_or(1);
     if !(1..=10).contains(&count) {
@@ -946,9 +962,13 @@ fn set_key_assignment(
         "name": name.trim(),
         "path": path.trim(),
         "type": stype,
-        "displayMode": mode,
         "confirmCount": count
     });
+    if let Some(mode) = display_mode {
+        if mode != "default" {
+            entry["displayMode"] = json!(mode);
+        }
+    }
     if let Some(label) = custom_label {
         entry["customLabel"] = json!(label);
     }
@@ -1210,6 +1230,7 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
                 flag_str(&flags, "icon").map(|s| json!(s)),
                 flag_str(&flags, "color").map(|s| json!(s)),
                 flag_str(&flags, "type"),
+                flag_str(&flags, "default-display-mode"),
             )
             .map_err(CliError::Run)
         }
@@ -1358,7 +1379,7 @@ fn mcp_tools_list() -> Value {
         },
         {
             "name": "hotpaste_set_tab_settings",
-            "description": "Update tab displayName, icon, color, or type without clearing other fields.",
+            "description": "Update tab displayName, icon, color, type, or defaultDisplayMode without clearing other fields.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1366,7 +1387,8 @@ fn mcp_tools_list() -> Value {
                     "displayName": { "type": ["string", "null"] },
                     "icon": { "type": ["string", "null"] },
                     "color": { "type": ["string", "null"] },
-                    "type": { "type": "string", "enum": ["snippets", "keyboard"] }
+                    "type": { "type": "string", "enum": ["snippets", "keyboard"] },
+                    "defaultDisplayMode": { "type": "string", "enum": ["icon", "text", "both", "none"] }
                 },
                 "required": ["tab"]
             }
@@ -1393,7 +1415,7 @@ fn mcp_tools_list() -> Value {
                     "type": { "type": "string", "enum": ["local", "running", "system", "start", "url", "commands"], "default": "start" },
                     "customLabel": { "type": "string" },
                     "icon": { "type": "string" },
-                    "displayMode": { "type": "string", "enum": ["icon", "text", "both", "none"], "default": "both" },
+                    "displayMode": { "type": "string", "enum": ["default", "icon", "text", "both", "none"] },
                     "confirmCount": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 }
                 },
                 "required": ["tab", "keyCode", "name", "path"]
@@ -1476,6 +1498,7 @@ fn call_mcp_tool(root: &Path, name: &str, args: &Value) -> Result<Value, String>
             args.get("icon").cloned(),
             args.get("color").cloned(),
             s("type"),
+            s("defaultDisplayMode"),
         ),
         "hotpaste_list_key_assignments" => list_key_assignments(root, req_s("tab")?),
         "hotpaste_set_key_assignment" => set_key_assignment(
@@ -1736,6 +1759,59 @@ mod tests {
         .unwrap();
         assert_eq!(call["result"]["isError"], false);
         assert!(root.join("ai_apps").join(CONFIG_FILENAME).exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn default_display_mode_and_inheritance() {
+        let root = temp_root("default_mode");
+        create_tab(&root, "kb", "keyboard").unwrap();
+        set_tab_settings(
+            &root,
+            "kb",
+            None,
+            None,
+            None,
+            None,
+            Some("text"),
+        )
+        .unwrap();
+
+        set_key_assignment(
+            &root,
+            "kb",
+            "KeyA",
+            "AppA",
+            "C:\\a.exe",
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        set_key_assignment(
+            &root,
+            "kb",
+            "KeyB",
+            "AppB",
+            "C:\\b.exe",
+            None,
+            None,
+            None,
+            Some("icon"),
+            None,
+        )
+        .unwrap();
+
+        let cfg = read_config(&root, "kb").unwrap();
+        assert_eq!(cfg["tab"]["defaultDisplayMode"], "text");
+        assert!(cfg["tab"]["assignments"]["KeyA"].get("displayMode").is_none());
+        assert_eq!(cfg["tab"]["assignments"]["KeyB"]["displayMode"], "icon");
+
+        let root_cfg = read_config(&root, "__root__").unwrap();
+        assert_eq!(root_cfg["tabs"]["kb"]["defaultDisplayMode"], "text");
 
         let _ = fs::remove_dir_all(&root);
     }

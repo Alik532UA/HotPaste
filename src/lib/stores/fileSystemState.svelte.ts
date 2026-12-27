@@ -106,6 +106,7 @@ export const fsState = {
   updateTabSettings,
   updateTabAssignment,
   moveOrSwapTabAssignment,
+  resetTabAssignmentsDisplayMode,
   duplicateTab,
   moveTab,
   toggleStrikethrough,
@@ -499,6 +500,8 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
     if (config.tab.assignments) tab.assignments = config.tab.assignments;
     if (config.tab.keyboardLayout)
       tab.keyboardLayout = config.tab.keyboardLayout;
+    if (config.tab.defaultDisplayMode !== undefined)
+      tab.defaultDisplayMode = config.tab.defaultDisplayMode;
     tab.name =
       tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
   }
@@ -1042,6 +1045,8 @@ async function updateTabSettings(
   if ("type" in settings) patch.type = tab.type;
   if ("assignments" in settings) patch.assignments = tab.assignments;
   if ("keyboardLayout" in settings) patch.keyboardLayout = tab.keyboardLayout;
+  if ("defaultDisplayMode" in settings)
+    patch.defaultDisplayMode = tab.defaultDisplayMode;
 
   try {
     await editConfigs(["__root__", tab.path], (configs) => {
@@ -1091,13 +1096,24 @@ async function updateTabAssignment(
   // Ensure assignments is initialized
   if (!targetTab.assignments) targetTab.assignments = {};
 
+  const normalizedShortcut: ShortcutInfo | "none" =
+    shortcut === "none"
+      ? "none"
+      : (() => {
+          const copy = { ...shortcut };
+          if (!copy.displayMode || copy.displayMode === "default") {
+            delete copy.displayMode;
+          }
+          return copy;
+        })();
+
   // Create a new reference for reactivity in Svelte 5
   const newAssignments = { ...targetTab.assignments };
 
-  if (shortcut === "none") {
+  if (normalizedShortcut === "none") {
     delete newAssignments[keyCode];
   } else {
-    newAssignments[keyCode] = shortcut;
+    newAssignments[keyCode] = normalizedShortcut;
   }
 
   // Assign the NEW object back to trigger $derived updates
@@ -1110,8 +1126,8 @@ async function updateTabAssignment(
         assignments?: Record<string, ShortcutInfo>;
       }) => {
         const next = { ...(entry.assignments ?? {}) };
-        if (shortcut === "none") delete next[keyCode];
-        else next[keyCode] = shortcut;
+        if (normalizedShortcut === "none") delete next[keyCode];
+        else next[keyCode] = normalizedShortcut;
         entry.assignments = next;
       };
       const own = (configs[targetTab.path].tab ??= {});
@@ -1205,6 +1221,64 @@ async function moveOrSwapTabAssignment(
       err,
       "Не вдалося перемістити програму!",
     );
+  }
+}
+
+async function resetTabAssignmentsDisplayMode(tab: Tab): Promise<number> {
+  if (tab.type !== "keyboard") return 0;
+
+  const result = { resetCount: 0 };
+
+  try {
+    await editConfigs(["__root__", tab.path], (configs) => {
+      const own = (configs[tab.path].tab ??= {});
+      const current = own.assignments ?? {};
+      const next: Record<string, ShortcutInfo> = {};
+
+      for (const [key, item] of Object.entries(current)) {
+        if (item.displayMode && item.displayMode !== "default") {
+          const copy = { ...item };
+          delete copy.displayMode;
+          next[key] = copy;
+          result.resetCount++;
+        } else if (item.displayMode === "default") {
+          const copy = { ...item };
+          delete copy.displayMode;
+          next[key] = copy;
+        } else {
+          next[key] = item;
+        }
+      }
+
+      if (result.resetCount === 0) return;
+
+      own.assignments = next;
+      tab.assignments = { ...next };
+
+      if (tab.path !== "__root__") {
+        const listed = (configs.__root__.tabs ??= {});
+        const rootEntry = (listed[tab.path] ??= {});
+        rootEntry.assignments = { ...next };
+      }
+    });
+
+    if (result.resetCount > 0) {
+      uiState.showToast(
+        `Скинуто ${result.resetCount} клавіш до режиму за замовчуванням`,
+      );
+    } else {
+      uiState.showToast(
+        "Усі клавіші вже використовують режим за замовчуванням",
+      );
+    }
+    return result.resetCount;
+  } catch (err) {
+    report(
+      "Failed to reset key display modes",
+      err,
+      "Не вдалося скинути режими клавіш!",
+    );
+    return 0;
   }
 }
 

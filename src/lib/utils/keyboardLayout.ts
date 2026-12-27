@@ -214,3 +214,32 @@ export function getKeyboardRows() {
     { keys: ROW_3, label: "Row 3" },
   ];
 }
+
+export type KeyDisplayMode = "icon" | "text" | "both" | "none";
+
+/**
+ * Resolve effective display mode for a virtual keyboard assignment.
+ * Undefined or "default" inherits the keyboard tab's defaultDisplayMode (fallback: "icon").
+ */
+export function resolveKeyDisplayMode(
+  assignmentMode?: "default" | KeyDisplayMode,
+  tabDefaultMode?: KeyDisplayMode,
+): KeyDisplayMode {
+  if (!assignmentMode || assignmentMode === "default") {
+    return tabDefaultMode ?? "icon";
+  }
+  return assignmentMode;
+}
+
+export function getDisplayModeLabel(mode: KeyDisplayMode): string {
+  switch (mode) {
+    case "both":
+      return "Іконка + Текст";
+    case "icon":
+      return "Тільки іконка";
+    case "text":
+      return "Тільки текст";
+    case "none":
+      return "Приховати";
+  }
+}

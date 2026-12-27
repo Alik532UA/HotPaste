@@ -849,4 +849,83 @@ describe("паралельні зміни _hotpaste.json", () => {
     expect(world.disk.text(`main/${CONFIG}`)).toBe("{ broken json");
     expect(toasts.at(-1)).toContain("пошкоджено, тому зміни не збережено");
   });
+
+  it("updateTabAssignment не пише displayMode при 'default', а resetTabAssignmentsDisplayMode скидає всі override", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            defaultDisplayMode: "both",
+            assignments: {
+              KeyA: {
+                name: "Alpha",
+                path: "C:/a.exe",
+                displayMode: "icon",
+              },
+              KeyB: {
+                name: "Beta",
+                path: "C:/b.exe",
+                displayMode: "text",
+              },
+              KeyC: {
+                name: "Gamma",
+                path: "C:/c.exe",
+              },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+
+    await fsState.updateTabAssignment("KeyD", {
+      name: "Delta",
+      path: "C:/d.exe",
+      type: "start",
+      displayMode: "default",
+    });
+
+    const afterAdd = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    expect(afterAdd.tab.assignments.KeyD.displayMode).toBeUndefined();
+
+    const resetCount = await fsState.resetTabAssignmentsDisplayMode(
+      tab("main"),
+    );
+    expect(resetCount).toBe(2);
+
+    const savedTab = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    const savedRoot = JSON.parse(world.disk.text(CONFIG) ?? "{}");
+    expect(savedTab.tab.assignments.KeyA.displayMode).toBeUndefined();
+    expect(savedTab.tab.assignments.KeyB.displayMode).toBeUndefined();
+    expect(savedTab.tab.assignments.KeyC.name).toBe("Gamma");
+    expect(savedRoot.tabs.main.assignments.KeyA.displayMode).toBeUndefined();
+    expect(toasts.at(-1)).toBe("Скинуто 2 клавіш до режиму за замовчуванням");
+  });
+
+  it("updateTabSettings зберігає defaultDisplayMode без стирання assignments", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            assignments: {
+              KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+
+    await fsState.updateTabSettings(tab("main"), {
+      defaultDisplayMode: "icon",
+    });
+
+    const savedTab = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    const savedRoot = JSON.parse(world.disk.text(CONFIG) ?? "{}");
+    expect(savedTab.tab.defaultDisplayMode).toBe("icon");
+    expect(savedRoot.tabs.main.defaultDisplayMode).toBe("icon");
+    expect(savedTab.tab.assignments.KeyG.name).toBe("Chrome");
+  });
 });

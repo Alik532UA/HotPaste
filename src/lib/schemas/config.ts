@@ -43,10 +43,7 @@ export const ShortcutInfoSchema = z.object({
     .enum(["local", "running", "system", "start", "url", "commands"])
     .optional(),
   icon: z.string().nullable().optional(),
-  displayMode: z
-    .enum(["icon", "text", "both", "none"])
-    .optional()
-    .default("icon"),
+  displayMode: z.enum(["default", "icon", "text", "both", "none"]).optional(),
   customLabel: z.string().optional(),
   confirmCount: z.number().optional().default(1),
 });
@@ -68,6 +65,7 @@ export const TabConfigSchema = z.object({
   type: z.enum(["snippets", "keyboard"]).optional().default("snippets"),
   assignments: z.record(z.string(), ShortcutInfoSchema).optional(),
   keyboardLayout: KeyboardLayoutSchema.optional(),
+  defaultDisplayMode: z.enum(["icon", "text", "both", "none"]).optional(),
   order: z.array(z.string()).optional().default([]), // Card order inside tab
   tabOrder: z.array(z.string()).optional().default([]), // Tab order inside root
 });

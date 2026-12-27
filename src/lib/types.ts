@@ -71,12 +71,16 @@ export type ContextMenuTarget = Card | Tab | AddTabMenu | SubfolderMenu;
 
 export type TabType = "snippets" | "keyboard";
 
+export type KeyDisplayMode = "icon" | "text" | "both" | "none";
+export type AssignmentDisplayMode = "default" | KeyDisplayMode;
+
 export interface ShortcutInfo {
   name: string;
   path: string;
   type?: "local" | "running" | "system" | "url" | "start" | "commands";
   icon?: string | null;
-  displayMode?: "icon" | "text" | "both" | "none";
+  /** Omit or "default" to inherit the keyboard tab's defaultDisplayMode */
+  displayMode?: AssignmentDisplayMode;
   customLabel?: string;
   /** Number of presses required to confirm action (1 = instant) */
   confirmCount?: number;
@@ -114,6 +118,8 @@ export interface Tab {
   assignments?: Record<string, ShortcutInfo>;
   /** Keyboard modular layout settings */
   keyboardLayout?: KeyboardLayoutSettings;
+  /** Default display mode for keyboard keys without an explicit override */
+  defaultDisplayMode?: KeyDisplayMode;
 }
 
 // ============================================
@@ -148,6 +154,8 @@ export interface TabConfigEntry {
   tabOrder?: string[];
   /** Keyboard modular layout settings */
   keyboardLayout?: KeyboardLayoutSettings;
+  /** Default display mode for keyboard keys without an explicit override */
+  defaultDisplayMode?: KeyDisplayMode;
 }
 
 export interface HotPasteConfig {

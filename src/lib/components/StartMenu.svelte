@@ -19,6 +19,7 @@
     DEFAULT_KEYBOARD_LAYOUT,
     MINIMAL_KEYBOARD_MARGIN_PX,
   } from "../utils/keyboardMetrics";
+  import { resolveKeyDisplayMode } from "../utils/keyboardLayout";
 
   // Keyboard layout metadata
   interface KeyInfo {
@@ -404,6 +405,7 @@
 
 {#snippet renderKey(key: KeyInfo)}
   {@const assignment = assignments[key.code]}
+  {@const effectiveMode = assignment ? resolveKeyDisplayMode(assignment.displayMode, fsState.activeTab?.defaultDisplayMode) : null}
   {@const clickable = isKeyClickable(key.code)}
   {@const tab = getTabForKey(key.code)}
   {@const isDraggable = !!assignment && isKeyAssignable(key.code) && !key.isHidden}
@@ -443,9 +445,9 @@
     data-testid="key-{key.code}"
   >
     <span class="key-label">{key.label}</span>
-    {#if assignment && assignment.displayMode !== 'none'}
-      <div class="key-assignment-content" class:mode-icon={assignment.displayMode === 'icon'} class:mode-text={assignment.displayMode === 'text'} class:mode-both={assignment.displayMode === 'both'}>
-        {#if assignment.displayMode === 'both' || assignment.displayMode === 'icon'}
+    {#if assignment && effectiveMode && effectiveMode !== 'none'}
+      <div class="key-assignment-content" class:mode-icon={effectiveMode === 'icon'} class:mode-text={effectiveMode === 'text'} class:mode-both={effectiveMode === 'both'}>
+        {#if effectiveMode === 'both' || effectiveMode === 'icon'}
           <div class="key-app-icon-container">
             {#if assignment.icon}
               <IconRenderer icon={assignment.icon} class="key-app-icon" size="100%" />
@@ -455,7 +457,7 @@
           </div>
         {/if}
         
-        {#if assignment.displayMode === 'both' || assignment.displayMode === 'text'}
+        {#if effectiveMode === 'both' || effectiveMode === 'text'}
           <span class="key-assignment-label">
             {assignment.customLabel || assignment.name}
           </span>

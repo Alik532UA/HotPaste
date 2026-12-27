@@ -245,6 +245,8 @@ class LocalFileSystemService implements IFileSystemService {
                 : rootTabMeta.assignments || {},
             keyboardLayout:
               config.tab?.keyboardLayout || rootTabMeta.keyboardLayout,
+            defaultDisplayMode:
+              config.tab?.defaultDisplayMode || rootTabMeta.defaultDisplayMode,
           });
         }
       } else if (entry.kind === "file") {

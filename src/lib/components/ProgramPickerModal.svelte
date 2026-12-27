@@ -30,6 +30,7 @@
     EyeOff,
     Folder,
     FolderOpen,
+    SlidersHorizontal,
   } from "@lucide/svelte";
   import {
     updateTabAssignment,
@@ -46,7 +47,10 @@
   import { fade, scale, fly } from "svelte/transition";
   import { untrack } from "svelte";
   import { isTauri as isTauriRuntime } from "../utils/runtime";
-  import { getHotkeyLabel } from "../utils/keyboardLayout";
+  import {
+    getDisplayModeLabel,
+    getHotkeyLabel,
+  } from "../utils/keyboardLayout";
 
   const context = $derived(uiState.activeProgramPicker);
   let searchQuery = $state("");
@@ -70,6 +74,8 @@
   const hasExistingAssignment = $derived(
     !!(context && context.tab.assignments?.[context.key]),
   );
+  const tabDefaultMode = $derived(context?.tab.defaultDisplayMode ?? "icon");
+  const tabDefaultModeLabel = $derived(getDisplayModeLabel(tabDefaultMode));
 
   async function openLocalFolder() {
     try {
@@ -138,6 +144,7 @@
   ] as const;
 
   const displayModes = [
+    { id: "default", label: "За замовч.", icon: SlidersHorizontal },
     { id: "both", label: "Іконка + Текст", icon: PanelsTopLeft },
     { id: "icon", label: "Тільки іконка", icon: Image },
     { id: "text", label: "Тільки текст", icon: Type },
@@ -237,7 +244,7 @@
     selectedProg = {
       ...prog,
       icon: finalIcon,
-      displayMode: prog.displayMode || "icon",
+      displayMode: prog.displayMode || "default",
       customLabel: prog.customLabel || prog.name,
       confirmCount: clampConfirmCount(prog.confirmCount),
     };
@@ -254,12 +261,17 @@
         );
       }
 
+      const nextDisplayMode =
+        !selectedProg.displayMode || selectedProg.displayMode === "default"
+          ? undefined
+          : selectedProg.displayMode;
+
       await updateTabAssignment(context.key, {
         name: selectedProg.name,
         path: selectedProg.path,
         type: selectedProg.type || activeTab,
         icon: finalIcon,
-        displayMode: selectedProg.displayMode,
+        displayMode: nextDisplayMode,
         customLabel: selectedProg.customLabel,
         confirmCount: clampConfirmCount(selectedProg.confirmCount),
       });
@@ -334,7 +346,7 @@
           activeTab = assignment.type || "running";
           selectedProg = {
             ...assignment,
-            displayMode: assignment.displayMode || "icon",
+            displayMode: assignment.displayMode || "default",
             confirmCount: clampConfirmCount(assignment.confirmCount),
           };
         } else {
@@ -507,6 +519,9 @@
           >
             <span class="field-label" data-testid="label-display-mode">
               Режим відображення
+              <span class="default-mode-hint">
+                · за замовч.: {tabDefaultModeLabel}
+              </span>
             </span>
             <div class="mode-row" data-testid="display-mode-grid">
               {#each displayModes as mode}
@@ -518,6 +533,9 @@
                     if (selectedProg) selectedProg.displayMode = mode.id;
                   }}
                   type="button"
+                  title={mode.id === "default"
+                    ? `За замовчуванням: ${tabDefaultModeLabel}`
+                    : mode.label}
                   data-testid={`btn-display-mode-${mode.id}`}
                 >
                   <ModeIcon size={15} />
@@ -1202,6 +1220,14 @@
     letter-spacing: 0.04em;
     display: block;
     line-height: 1.2;
+  }
+
+  .default-mode-hint {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 600;
+    color: var(--color-accent-cyan);
+    opacity: 0.9;
   }
 
   .text-input {

@@ -234,6 +234,8 @@ export const updateTabSettings = fsState.updateTabSettings;
 export const saveTabSettings = fsState.saveTabSettings;
 export const updateTabAssignment = fsState.updateTabAssignment;
 export const moveOrSwapTabAssignment = fsState.moveOrSwapTabAssignment;
+export const resetTabAssignmentsDisplayMode =
+  fsState.resetTabAssignmentsDisplayMode;
 export const duplicateTab = fsState.duplicateTab;
 export const moveTab = fsState.moveTab;
 export const toggleStrikethrough = fsState.toggleStrikethrough;
