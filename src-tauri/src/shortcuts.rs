@@ -43,7 +43,9 @@ pub(crate) fn get_running_processes_sync() -> Result<Vec<ShortcutInfo>, String> 
 
 #[tauri::command]
 pub(crate) async fn get_running_processes() -> Result<Vec<ShortcutInfo>, String> {
-    get_running_processes_sync()
+    tokio::task::spawn_blocking(get_running_processes_sync)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 pub(crate) fn get_system_shortcuts_sync() -> Result<Vec<ShortcutInfo>, String> {
@@ -72,7 +74,9 @@ pub(crate) fn get_system_shortcuts_sync() -> Result<Vec<ShortcutInfo>, String> {
 
 #[tauri::command]
 pub(crate) async fn get_system_shortcuts() -> Result<Vec<ShortcutInfo>, String> {
-    get_system_shortcuts_sync()
+    tokio::task::spawn_blocking(get_system_shortcuts_sync)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 pub(crate) fn get_local_shortcuts_in(
@@ -92,7 +96,7 @@ pub(crate) fn get_local_shortcuts_in(
         let script = format!(
             r##"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
              $root = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{}'));
-             Get-ChildItem -Path $root -Recurse | Where-Object {{ $_.Extension -match 'lnk|exe' }} | ForEach-Object {{
+             Get-ChildItem -Path $root -Recurse | Where-Object {{ $_.Extension -match '\.(lnk|exe)$' }} | ForEach-Object {{
                 [PSCustomObject]@{{ Name=$_.BaseName; Path=$_.FullName; Icon=$null }}
              }} | ConvertTo-Json"##,
             start_path_b64
@@ -131,7 +135,9 @@ pub(crate) async fn get_local_shortcuts(app: AppHandle) -> Result<Vec<ShortcutIn
     {
         let docs = app.path().document_dir().map_err(|e| e.to_string())?;
         let start_path = docs.join("HotPaste").join("start");
-        get_local_shortcuts_in(&start_path)
+        tokio::task::spawn_blocking(move || get_local_shortcuts_in(&start_path))
+            .await
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -164,15 +170,18 @@ pub(crate) fn get_system_apps_sync() -> Result<Vec<ShortcutInfo>, String> {
 
 #[tauri::command]
 pub(crate) async fn get_system_apps() -> Result<Vec<ShortcutInfo>, String> {
-    get_system_apps_sync()
+    tokio::task::spawn_blocking(get_system_apps_sync)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 pub(crate) fn parse_shortcuts_json(stdout: Vec<u8>) -> Result<Vec<ShortcutInfo>, String> {
-    let json_str = String::from_utf8_lossy(&stdout);
-    if json_str.trim().is_empty() {
+    let raw = String::from_utf8_lossy(&stdout);
+    let json_str = raw.trim().trim_start_matches('\u{feff}');
+    if json_str.is_empty() {
         return Ok(vec![]);
     }
-    let v: serde_json::Value = serde_json::from_str(&json_str).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(json_str).map_err(|e| e.to_string())?;
     let mut shortcuts = Vec::new();
     let items = if let Some(array) = v.as_array() {
         array.clone()

@@ -24,14 +24,21 @@
 
   const lucideCategories: Record<string, string[]> = {
     all: lucideIconNames,
-    common: ["Star", "Heart", "Home", "Settings", "User", "Bell", "Search", "Check", "X", "Plus", "Minus", "Info", "HelpCircle"],
-    ui: ["Layout", "Menu", "MoreHorizontal", "MoreVertical", "Maximize", "Minimize", "ExternalLink", "Share", "Trash", "Edit", "Copy", "Link"],
-    files: ["File", "Files", "Folder", "FolderOpen", "FileText", "Image", "Music", "Video", "Archive", "Save", "Cloud", "Download", "Upload"],
-    device: ["Monitor", "Smartphone", "Tablet", "Laptop", "Watch", "Tv", "Speaker", "Mic", "Camera", "Battery", "Wifi", "Bluetooth", "Mouse"],
-    arrows: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ChevronUp", "ChevronDown", "ChevronLeft", "ChevronRight", "RefreshCw", "RotateCcw"],
-    nature: ["Sun", "Moon", "Cloud", "Zap", "Flame", "Droplets", "Wind", "Trees", "Leaf", "Flower2", "Bird", "Bug"],
-    tools: ["Tool", "Hammer", "Wrench", "Screwdriver", "Cog", "Scissors", "Pencil", "Pen", "Eraser", "Brush", "Palette", "Key"],
+    common: ["Star", "Heart", "Home", "Settings", "User", "Bell", "Search", "Check", "X", "Plus", "Minus", "Info", "HelpCircle"].filter((n) => lucideIconNames.includes(n)),
+    ui: ["Layout", "Menu", "MoreHorizontal", "MoreVertical", "Maximize", "Minimize", "ExternalLink", "Share", "Trash", "Edit", "Copy", "Link"].filter((n) => lucideIconNames.includes(n)),
+    files: ["File", "Files", "Folder", "FolderOpen", "FileText", "Image", "Music", "Video", "Archive", "Save", "Cloud", "Download", "Upload"].filter((n) => lucideIconNames.includes(n)),
+    device: ["Monitor", "Smartphone", "Tablet", "Laptop", "Watch", "Tv", "Speaker", "Mic", "Camera", "Battery", "Wifi", "Bluetooth", "Mouse"].filter((n) => lucideIconNames.includes(n)),
+    arrows: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ChevronUp", "ChevronDown", "ChevronLeft", "ChevronRight", "RefreshCw", "RotateCcw"].filter((n) => lucideIconNames.includes(n)),
+    nature: ["Sun", "Moon", "Cloud", "Zap", "Flame", "Droplets", "Wind", "Trees", "Leaf", "Flower2", "Bird", "Bug"].filter((n) => lucideIconNames.includes(n)),
+    tools: ["Hammer", "Wrench", "Cog", "Scissors", "Pencil", "Pen", "Eraser", "Brush", "Palette", "Key"].filter((n) => lucideIconNames.includes(n)),
   };
+
+  $effect(() => {
+    if (picker) {
+      searchQuery = "";
+      activeLucideCategory = "all";
+    }
+  });
 
   const emojiCategories: Record<string, string[]> = {
     smileys: ["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🤩", "🥳", "😏", "😒", "😞", "😔", "😟", "😕", "🙁", "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬", "🤯", "😳", "🥵", "🥶", "😱", "😨", "😰", "😥", "😓", "🤗", "🤔", "🤭", "🤫", "🤥", "😶", "😐", "😑", "😬", "🙄", "😯", "😦", "😧", "😮", "😲", "🥱", "😴", "🤤", "😪", "😵", "🤐", "🥴", "🤢", "🤮", "🤧", "😷", "🤒", "🤕", "🤑", "🤠", "😈", "👿", "👹", "👺", "🤡", "💩", "👻", "💀", "☠️", "👽", "👾", "🤖", "🎃", "😺", "😸", "😻", "😼", "😽", "🙀", "😿", "😾"],
@@ -80,7 +87,7 @@
   isOpen={!!picker} 
   onClose={handleClose}
   title={picker?.title || t.cards.icon}
-  zIndex={3000}
+  zIndex={3100}
   maxWidth="650px"
   testId="icon-picker-modal"
 >
@@ -88,6 +95,7 @@
     <!-- Main Tabs -->
     <div class="tabs" data-testid="icon-picker-tabs">
       <button 
+        type="button"
         class="tab-btn" 
         class:active={activeTab === "lucide"} 
         onclick={() => { activeTab = "lucide"; searchQuery = ""; }}
@@ -97,6 +105,7 @@
         Lucide
       </button>
       <button 
+        type="button"
         class="tab-btn" 
         class:active={activeTab === "emoji"} 
         onclick={() => { activeTab = "emoji"; searchQuery = ""; }}
@@ -106,6 +115,7 @@
         Emoji
       </button>
       <button 
+        type="button"
         class="tab-btn upload-btn" 
         onclick={async () => {
           const path = await iconService.pickAndSaveIcon();
@@ -133,6 +143,7 @@
           {#if activeTab === "lucide"}
             {#each Object.keys(lucideCategories) as cat}
               <button 
+                type="button"
                 class="sub-tab-btn" 
                 class:active={activeLucideCategory === cat}
                 onclick={() => activeLucideCategory = cat}
@@ -144,6 +155,7 @@
           {:else}
             {#each Object.keys(emojiCategories) as cat}
               <button 
+                type="button"
                 class="sub-tab-btn" 
                 class:active={activeEmojiCategory === cat}
                 onclick={() => activeEmojiCategory = cat}
@@ -164,6 +176,7 @@
           {#each filteredLucide as name}
             {@const IconComp = LUCIDE[name]}
             <button 
+              type="button"
               class="icon-item" 
               class:selected={picker?.current === name}
               onclick={() => handleSelect(name)}
@@ -183,6 +196,7 @@
         <div class="emoji-grid" data-testid="icons-grid-emoji">
           {#each filteredEmojis as emoji}
             <button 
+              type="button"
               class="emoji-item" 
               class:selected={picker?.current === emoji}
               onclick={() => handleSelect(emoji)}

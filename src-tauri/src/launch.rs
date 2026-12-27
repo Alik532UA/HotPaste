@@ -43,16 +43,6 @@ pub(crate) const ALLOWED_URI_SCHEMES: &[&str] = &[
 /// }
 /// ```
 ///
-/// Запустити ярлик: шлях до файлу, AUMID застосунку зі Store або посилання.
-///
-/// ЩО ЗВІДСИ ПРИБРАНО Й ЧОМУ. Раніше передостаннім кроком стояло ось це:
-///
-/// ```ignore
-/// if path.contains(' ') {
-///     Command::new("cmd").args(["/C", &path]).spawn();
-/// }
-/// ```
-///
 /// Тобто будь-який рядок із пробілом, який не виявився наявним файлом,
 /// виконувався оболонкою. Оболонка розбирає `&`, `|`, `>`, `%VAR%` і лапки, тож
 /// це не «запуск програми з аргументами», а виконання довільної команди — і
@@ -107,7 +97,7 @@ pub(crate) async fn launch_program_by_path(path: String) -> Result<(), String> {
             }
             return Err(format!(
                 "схема «{}:» не в переліку дозволених. Якщо вона потрібна — \
-                 додайте її до ALLOWED_URI_SCHEMES у src-tauri/src/lib.rs",
+                 додайте її до ALLOWED_URI_SCHEMES у src-tauri/src/launch.rs",
                 scheme
             ));
         }

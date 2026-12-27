@@ -33,6 +33,7 @@
   }: Props = $props();
 
   const modalToken = Symbol("base-modal");
+  const titleId = $props.id();
 
   $effect(() => {
     if (!isOpen) return;
@@ -53,8 +54,10 @@
     }
   }
 
-  function handleOverlayClick() {
-    onClose();
+  function handleOverlayMouseDown(e: MouseEvent) {
+    if (e.target === e.currentTarget) {
+      onClose();
+    }
   }
 </script>
 
@@ -62,21 +65,20 @@
 
 {#if isOpen}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div 
     class="modal-overlay" 
-    onclick={handleOverlayClick}
+    onmousedown={handleOverlayMouseDown}
     style="z-index: {zIndex}"
     data-testid="modal-overlay"
   >
     <div 
       class="modal-content" 
       style="max-width: {maxWidth}"
-      onclick={(e) => e.stopPropagation()} 
+      onmousedown={(e) => e.stopPropagation()} 
       use:focusTrap
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       tabindex="-1"
       data-testid={testId}
     >
@@ -85,10 +87,10 @@
           {#if header}
             {@render header()}
           {:else if title}
-            <h2 id="modal-title" class="default-title">{title}</h2>
+            <h2 id={titleId} class="default-title">{title}</h2>
           {/if}
         </div>
-        <button class="close-btn" onclick={onClose} aria-label="Close" data-testid={`btn-modal-close-${testId}`}>
+        <button type="button" class="close-btn" onclick={onClose} aria-label="Close" data-testid={`btn-modal-close-${testId}`}>
           <X size={20} />
         </button>
       </header>

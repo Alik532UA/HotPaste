@@ -1,7 +1,7 @@
 import { versionStore } from "../stores/versionStore.svelte";
 import { storage } from "./storage";
+import { sessionStore } from "./sessionStore";
 import { logService } from "./logService.svelte";
-import { isTauri as isTauriRuntime } from "../utils/runtime";
 import { checkDesktopUpdate } from "./desktopUpdate";
 import { STORAGE_PREFIX } from "./storagePrefix";
 
@@ -11,8 +11,9 @@ const REFUSED_V_KEY = "hp_version_refused";
 const REFUSED_AT_KEY = "hp_version_refused_at";
 const COOLDOWN = 5 * 24 * 60 * 60 * 1000; // 5 днів
 
-/** Куди вести, коли сказати про версію можемо, а поставити її — ні. */
-const RELEASES_URL = "https://github.com/Alik532UA/HotPaste/releases/latest";
+function getRunningVersion(): string {
+  return typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0";
+}
 
 /** Порівняння версій (повертає true, якщо v1 > v2) */
 function isNewer(v1: string, v2: string): boolean {
@@ -38,76 +39,80 @@ function isNewer(v1: string, v2: string): boolean {
   return false;
 }
 
+function shouldPromptForVersion(targetV: string): boolean {
+  const refusedV = storage.get(REFUSED_V_KEY);
+  const parsedRefusedAt = parseInt(storage.get(REFUSED_AT_KEY) || "0", 10);
+  const refusedAt = Number.isFinite(parsedRefusedAt) ? parsedRefusedAt : 0;
+  const now = Date.now();
+  const isDifferentVersion = !refusedV || isNewer(targetV, refusedV);
+  return isDifferentVersion || now - refusedAt > COOLDOWN;
+}
+
 /**
- * Перевірка оновлень. Викликається при старті застосунку.
+ * Перевірка оновлень та застарілого кешу. Викликається при старті застосунку.
  *
- * ПОРЯДОК ВАЖЛИВИЙ. Спершу питаємо підписаний канал (`desktopUpdate`): лише
- * він уміє ПОСТАВИТИ нову версію. Якщо каналу в цій збірці немає або він не
- * відповів — переходимо на читання `app-version.json`, яке вміє тільки
- * сказати, що версія вийшла.
- *
- * Плутати «оновлення немає» з «перевірити не вдалося» не можна: перше
- * закінчує роботу, друге мусить вести до запасного шляху. Доти цієї різниці не
- * існувало, бо не існувало й першого шляху.
+ * ПОРЯДОК ВАЖЛИВИЙ:
+ * 1. Спершу питаємо підписаний канал (`desktopUpdate`): лише він уміє
+ *    завантажити й поставити новий exe.
+ * 2. Якщо каналу в цій збірці немає або він не відповів — перевіряємо, чи
+ *    змінилася версія відносно `localV` у localStorage (оновлений exe на диску
+ *    або нова вебзбірка). У цьому режимі вікно НЕ пересилає на порожню
+ *    сторінку релізів, а пропонує безпечно очистити старий кеш оболонки,
+ *    cookies і тимчасові дані сесії.
  */
 export async function checkForUpdates() {
   const desktop = await checkDesktopUpdate();
 
   if (desktop.kind === "ready") {
+    versionStore.setPreviousVersion(getRunningVersion());
     versionStore.setVersion(desktop.version);
     versionStore.setInstaller(desktop.install);
+    versionStore.setMode("install");
     versionStore.setUpdate(true);
     return;
   }
 
-  // Канал відповів «немає» — це відповідь, і запасний шлях тут зайвий.
-  if (desktop.kind === "none") {
-    versionStore.setInstaller(null);
-    return;
-  }
-
+  // Канал відповів «немає» — перевіряємо все одно, чи не оновився локальний
+  // exe (щоб запропонувати очищення старого кешу після оновлення версії).
   versionStore.setInstaller(null);
   await checkVersionFile();
 }
 
-/** Запасний шлях: читання `app-version.json`. Уміє лише повідомити. */
+/** Перевірка зміни версії відносно збереженого в localStorage значення. */
 async function checkVersionFile() {
+  const currentRunningV = getRunningVersion();
+  const localV = storage.get(LOCAL_V_KEY);
+
+  // Якщо це перший запуск (немає запису), фіксуємо поточну версію без вікна.
+  if (!localV) {
+    storage.set(LOCAL_V_KEY, currentRunningV);
+    return;
+  }
+
+  // Випадок 1: застосунок уже оновлено на диску, а в localStorage лишилася
+  // попередня версія — варто запропонувати очистити старий кеш оболонки.
+  if (isNewer(currentRunningV, localV)) {
+    if (shouldPromptForVersion(currentRunningV)) {
+      versionStore.setPreviousVersion(localV);
+      versionStore.setVersion(currentRunningV);
+      versionStore.setMode("cache-cleanup");
+      versionStore.setUpdate(true);
+    }
+    return;
+  }
+
+  // Випадок 2: у вебверсії могла вийти новіша збірка (app-version.json).
   try {
     const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, {
       cache: "no-store",
     });
     const { version: serverV } = await res.json();
 
-    // Отримуємо версію, яка зараз реально запущена
-    const currentRunningV =
-      typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0";
-
-    // Отримуємо версію, яку ми вважаємо "поточною" в цьому браузері
-    const localV = storage.get(LOCAL_V_KEY);
-
-    // Якщо це перший запуск (немає запису), просто фіксуємо поточну версію як встановлену
-    if (!localV) {
-      storage.set(LOCAL_V_KEY, currentRunningV);
-      return;
-    }
-
-    // Якщо версія на сервері новіша за ту, що збережена в браузері
-    if (isNewer(serverV, localV)) {
-      const refusedV = storage.get(REFUSED_V_KEY);
-      const parsedRefusedAt = parseInt(storage.get(REFUSED_AT_KEY) || "0", 10);
-      const refusedAt = Number.isFinite(parsedRefusedAt) ? parsedRefusedAt : 0;
-      const now = Date.now();
-
-      // Пропонуємо оновлення, якщо:
-      // 1. Раніше не відмовлялися від ЦІЄЇ конкретної версії (або будь-якої)
-      // 2. АБО вийшла версія НОВІША за ту, від якої відмовилися
-      // 3. АБО минуло більше 5 днів
-      const isDifferentFromServer = !refusedV || isNewer(serverV, refusedV);
-
-      if (isDifferentFromServer || now - refusedAt > COOLDOWN) {
-        versionStore.setVersion(serverV);
-        versionStore.setUpdate(true);
-      }
+    if (isNewer(serverV, currentRunningV) && shouldPromptForVersion(serverV)) {
+      versionStore.setPreviousVersion(currentRunningV);
+      versionStore.setVersion(serverV);
+      versionStore.setMode("cache-cleanup");
+      versionStore.setUpdate(true);
     }
   } catch (e) {
     logService.error("Version", `Update check failed: ${e}`);
@@ -115,34 +120,16 @@ async function checkVersionFile() {
 }
 
 /**
- * Застосувати оновлення.
+ * Застосувати оновлення або очистити старий кеш оболонки.
  *
- * ## Що тут було зламане, і це не одна річ
- *
- * 1. У ЗАСТОСУНКУ функція кликала `relaunch()`. Фронтенд лежить усередині exe,
- *    тож перезапуск давав ТУ САМУ версію. Людина натискала «Оновити»,
- *    застосунок перезапускався, версія не мінялася. Єдиний випадок, коли
- *    щось змінювалося, — коли exe вже перевстановили руками.
- *
- * 2. `storage.clear()` СТИРАВ УСІ ЛОКАЛЬНІ ДАНІ застосунку: тему, гарячі
- *    клавіші, призначення клавіш меню, обрану теку. Це робилося на кожному
- *    оновленні, і у вікні з написом «Ваші підключені папки та файли не
- *    постраждають» — що правда лише буквально: самі файли цілі, а все, що
- *    людина налаштувала, зникало.
- *
- * Тепер стирається рівно те, заради чого функцію писали: кеш оболонки. Він
- * справді може суперечити новій збірці. Налаштування — ні.
- *
- * ## Чому фільтр кешів двома ознаками
- *
- * Workbox називає кеші за власним шаблоном, тож тепер одержує префікс
- * `STORAGE_PREFIX`. `scope` лишається другою ознакою лише для очищення кешів,
- * створених до встановлення цього префікса.
+ * У режимі `install` викликає підписаний інсталятор Tauri.
+ * У режимі `cache-cleanup` безпечно прибирає лише кеш оболонки, власного
+ * Service Worker, cookies із префіксом застосунку та тимчасову сесію —
+ * користувацькі налаштування (`storage`), підключені теки та файли лишаються
+ * недоторканими. Після очищення виконує перезавантаження інтерфейсу.
  */
 export async function applyUpdateAndDeepClean() {
   try {
-    // Підписаний канал уміє поставити нову версію — це інша дія, і все
-    // нижче до неї не стосується.
     const install = versionStore.installer;
     if (install) {
       await install();
@@ -158,36 +145,38 @@ export async function applyUpdateAndDeepClean() {
       await Promise.all(ourKeys.map((k) => caches.delete(k)));
     }
 
-    // Реєстрація воркера — лише СВОЯ. `getRegistration()` без аргументів
-    // віддає ту, що керує цією сторінкою; `getRegistrations()` віддав би
-    // реєстрації всього origin, тобто сусідніх проєктів на GitHub Pages.
+    // Лише власна реєстрація Service Worker (не зачіпаємо сусідні застосунки).
     if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.getRegistration();
       await registration?.unregister();
     }
 
-    storage.set(LOCAL_V_KEY, versionStore.serverVersion);
-
-    if (isTauriRuntime()) {
-      /*
-       * Сюди потрапляє збірка застосунку БЕЗ підписаного каналу — тобто
-       * зібрана з дерева розробника. Перезапуск тут нічого не оновить,
-       * тому й не робиться: чесніше відкрити сторінку завантаження.
-       */
-      const { open } = await import("@tauri-apps/plugin-shell");
-      await open(RELEASES_URL);
-      versionStore.setUpdate(false);
-      return;
+    // Очищаємо лише cookies із префіксом застосунку.
+    if (typeof document !== "undefined" && document.cookie) {
+      document.cookie.split(";").forEach((c) => {
+        const cookieName = c.replace(/^ +/, "").split("=")[0];
+        if (cookieName.startsWith(STORAGE_PREFIX)) {
+          document.cookie =
+            cookieName + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+        }
+      });
     }
 
+    // Очищаємо тимчасові дані сесії (налаштування в localStorage лишаються).
+    sessionStore.clear();
+
+    // Фіксуємо поточну запущену версію, щоб після reload вікно не зациклилося.
+    storage.set(LOCAL_V_KEY, getRunningVersion());
+
+    versionStore.setUpdate(false);
     window.location.reload();
   } catch (e) {
-    logService.error("VersionService", `Update failed: ${e}`);
+    logService.error("VersionService", `Cache cleanup failed: ${e}`);
     versionStore.setManualRestart(true);
   }
 }
 
-/** Відкласти оновлення (Slovko logic) */
+/** Відкласти очищення кешу / оновлення на 5 днів */
 export function skipUpdate() {
   storage.set(REFUSED_V_KEY, versionStore.serverVersion);
   storage.set(REFUSED_AT_KEY, Date.now().toString());

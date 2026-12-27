@@ -1,10 +1,11 @@
 <script lang="ts">
     import { versionStore } from "../../stores/versionStore.svelte";
     import { applyUpdateAndDeepClean, skipUpdate } from "../../services/versionService";
-    import { isTauri as isTauriRuntime } from "../../utils/runtime";
-    import { RefreshCw, X, AlertOctagon, Power } from "@lucide/svelte";
+    import { RefreshCw, Trash2, X, AlertOctagon, Power } from "@lucide/svelte";
 
-    const isTauri = isTauriRuntime();
+    const isInstallerMode = $derived(
+        versionStore.mode === "install" && !!versionStore.installer,
+    );
 </script>
 
 {#if versionStore.isUpdateAvailable}
@@ -23,42 +24,56 @@
                 <button class="btn-primary" onclick={() => window.close()} data-testid="btn-update-close-app">
                     <Power size={18} /> Закрити програму
                 </button>
-            {:else}
-                <!-- СТАНДАРТНЕ ВІКНО -->
+            {:else if isInstallerMode}
+                <!-- ПІДПИСАНИЙ ОНОВЛЮВАЧ Tauri -->
                 <div class="icon-container accent" data-testid="update-icon-accent">
                     <RefreshCw size={48} class="spin-once" />
                 </div>
                 <h2 data-testid="update-title">Доступна нова версія!</h2>
-                <p data-testid="update-version-info">Версія <b data-testid="update-server-version">{versionStore.serverVersion}</b> готова до встановлення.</p>
+                <p data-testid="update-version-info">
+                    Версія <b data-testid="update-server-version">{versionStore.serverVersion}</b> готова до встановлення.
+                </p>
 
-                <!--
-                    ДВА РІЗНІ СТАНИ, А НЕ ОДНА КНОПКА НА ВСІ ВИПАДКИ.
-
-                    Доти кнопка називалася «Оновити» завжди, а у вікні
-                    застосунку робила `relaunch()` — тобто перезапускала ту
-                    саму версію. Тепер підпис іде за тим, що справді станеться:
-                    `installer` є лише там, де є підписаний канал оновлення.
-                -->
                 <div class="warning-box" data-testid="update-warning-box">
-                    {#if versionStore.installer}
-                        Застосунок завантажить оновлення й перезапуститься сам.
-                        Ваші налаштування та підключені теки <b>лишаться на місці</b>.
-                    {:else}
-                        Оновиться оболонка інтерфейсу. Ваші налаштування, підключені
-                        теки та файли <b>не постраждають</b>.
-                    {/if}
+                    Застосунок завантажить оновлення й перезапуститься сам.
+                    Ваші налаштування та підключені теки <b>лишаться на місці</b>.
                 </div>
 
                 <div class="actions" data-testid="update-actions">
                     <button class="btn-primary" onclick={applyUpdateAndDeepClean} data-testid="btn-update-apply">
                         <RefreshCw size={18} />
-                        {#if versionStore.installer}
-                            Завантажити та встановити
-                        {:else if isTauri}
-                            Відкрити сторінку завантаження
-                        {:else}
-                            Оновити
-                        {/if}
+                        Завантажити та встановити
+                    </button>
+
+                    <button class="btn-ghost" onclick={skipUpdate} data-testid="btn-update-skip">
+                        <X size={18} />
+                        Скасувати (на 5 днів)
+                    </button>
+                </div>
+            {:else}
+                <!-- ОЧИЩЕННЯ СТАРОГО КЕШУ ПІСЛЯ ОНОВЛЕННЯ -->
+                <div class="icon-container accent" data-testid="update-icon-accent">
+                    <Trash2 size={48} />
+                </div>
+                <h2 data-testid="update-title">Очистити старий кеш?</h2>
+                <p data-testid="update-version-info">
+                    {#if versionStore.previousVersion && versionStore.previousVersion !== versionStore.serverVersion}
+                        Версію оновлено: <b>{versionStore.previousVersion}</b> → <b data-testid="update-server-version">{versionStore.serverVersion}</b>.
+                    {:else}
+                        Версія <b data-testid="update-server-version">{versionStore.serverVersion}</b> готова до запуску без старого кешу.
+                    {/if}
+                </p>
+
+                <div class="warning-box" data-testid="update-warning-box">
+                    Очистяться старий кеш оболонки, тимчасові дані сесії та cookies
+                    застосунку — це запобігає збоям після змін в архітектурі.
+                    Ваші налаштування, підключені теки та файли <b>не постраждають</b>.
+                </div>
+
+                <div class="actions" data-testid="update-actions">
+                    <button class="btn-primary" onclick={applyUpdateAndDeepClean} data-testid="btn-update-apply">
+                        <Trash2 size={18} />
+                        Очистити кеш та перезавантажити
                     </button>
 
                     <button class="btn-ghost" onclick={skipUpdate} data-testid="btn-update-skip">

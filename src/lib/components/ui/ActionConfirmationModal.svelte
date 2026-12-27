@@ -4,6 +4,7 @@
   import { Check, X, Keyboard } from "@lucide/svelte";
   import { t } from "../../i18n";
   import IconRenderer from "./IconRenderer.svelte";
+  import { getHotkeyLabel } from "../../utils/keyboardLayout";
 
   const confirmation = $derived(uiState.activeActionConfirmation);
 
@@ -31,6 +32,8 @@
       handleCancel();
       return;
     }
+
+    if (e.repeat) return;
 
     // If the same key is pressed, decrement remaining
     if (e.code === confirmation.key || (confirmation.card && e.code === confirmation.card.hotkey)) {
@@ -77,17 +80,17 @@
         {#if confirmation?.key || confirmation?.card?.hotkey}
             <div class="instruction" data-testid="confirm-instruction">
                 <Keyboard size={16} />
-                <span>Натисніть повторно клавішу <strong data-testid="confirm-hotkey">{confirmation?.key || confirmation?.card?.hotkey || '?'}</strong></span>
+                <span>Натисніть повторно клавішу <strong data-testid="confirm-hotkey">{getHotkeyLabel(confirmation?.key || confirmation?.card?.hotkey || '') || '?'}</strong></span>
             </div>
         {/if}
       </div>
 
       <div class="confirm-actions" data-testid="confirm-actions">
-        <button class="btn-cancel" onclick={handleCancel} data-testid="btn-confirm-cancel">
+        <button type="button" class="btn-cancel" onclick={handleCancel} data-testid="btn-confirm-cancel">
             <X size={18} />
             {t.common.cancel}
         </button>
-        <button class="btn-confirm" onclick={handleConfirm} data-testid="btn-confirm-now">
+        <button type="button" class="btn-confirm" onclick={handleConfirm} data-testid="btn-confirm-now">
             <Check size={18} />
             Підтвердити зараз
         </button>

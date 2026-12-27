@@ -36,7 +36,7 @@
       e.preventDefault();
       e.stopPropagation();
       handleCancel();
-    } else if (e.key === "Enter" && value.trim()) {
+    } else if (!e.repeat && e.key === "Enter" && value.trim()) {
       const target = e.target as HTMLElement | null;
       if (target?.closest("button")) return;
       e.preventDefault();
@@ -70,7 +70,7 @@
             if (e.key === "Escape") {
               e.preventDefault();
               handleCancel();
-            } else if (e.key === "Enter" && value.trim()) {
+            } else if (!e.repeat && e.key === "Enter" && value.trim()) {
               e.preventDefault();
               handleConfirm();
             }
@@ -79,11 +79,11 @@
       </div>
 
       <div class="confirm-actions">
-        <button class="btn-cancel" onclick={handleCancel}>
+        <button type="button" class="btn-cancel" onclick={handleCancel}>
             <X size={18} />
             {t.common.cancel}
         </button>
-        <button class="btn-confirm" onclick={handleConfirm} disabled={!value.trim()}>
+        <button type="button" class="btn-confirm" onclick={handleConfirm} disabled={!value.trim()}>
             <Check size={18} />
             {t.common.save}
         </button>

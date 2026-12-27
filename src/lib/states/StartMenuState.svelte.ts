@@ -105,6 +105,7 @@ class StartMenuState {
   private isUriLike(path: string): boolean {
     const isProtocol =
       path.startsWith("ms-settings:") ||
+      path.startsWith("ms-windows-store:") ||
       path.startsWith("http://") ||
       path.startsWith("https://") ||
       path.startsWith("mailto:") ||
@@ -176,8 +177,8 @@ class StartMenuState {
       `Loading icons for ${category} (${itemsToFetch.length} items remaining)`,
     );
 
-    // Use CHUNK_SIZE = 1 to show icons in UI one-by-one as they load
-    const CHUNK_SIZE = 1;
+    // Batch icon extraction so PowerShell compiles JumboIcon once per chunk
+    const CHUNK_SIZE = 10;
     for (let i = 0; i < itemsToFetch.length; i += CHUNK_SIZE) {
       const chunk = itemsToFetch.slice(i, i + CHUNK_SIZE);
       const paths = chunk.map((item) => item.path);
@@ -194,7 +195,7 @@ class StartMenuState {
           { paths },
         );
 
-        const iconMap = new Map(results);
+        const iconMap = new Map(results.filter(([, b64]) => b64.length > 0));
 
         for (const item of chunk) {
           const icon = iconMap.get(item.path);

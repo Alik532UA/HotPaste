@@ -206,11 +206,19 @@ public class JumboIcon {{
                         }}
                     }} finally {{
                         if (finalBmp != null) finalBmp.Dispose();
-                        DeleteObject(hBitmap);
+                        if (hBitmap != IntPtr.Zero) {{
+                            DeleteObject(hBitmap);
+                            hBitmap = IntPtr.Zero;
+                        }}
                     }}
                 }}
             }}
-        }} catch {{ }} finally {{ if (hBitmap != IntPtr.Zero) DeleteObject(hBitmap); }}
+        }} catch {{ }} finally {{
+            if (hBitmap != IntPtr.Zero) {{
+                DeleteObject(hBitmap);
+                hBitmap = IntPtr.Zero;
+            }}
+        }}
         if (size <= 48) {{
             try {{
                 using (Icon assocIcon = Icon.ExtractAssociatedIcon(path)) {{

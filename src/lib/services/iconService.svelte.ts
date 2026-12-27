@@ -93,7 +93,12 @@ class IconService {
       }
 
       const base64 = base64DataUrl.split(",")[1] || base64DataUrl;
-      const cleanName = nameHint.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+      const cleanName =
+        nameHint
+          .replace(/[^a-z0-9]/gi, "_")
+          .replace(/_+/g, "_")
+          .replace(/^_|_$/g, "")
+          .toLowerCase() || "icon";
       const fileName = `icon_${cleanName}_${Date.now()}.${ext}`;
       const relPath = `.assets/icons/${fileName}`;
 

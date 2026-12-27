@@ -2,12 +2,16 @@
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
   import {
+    ArrowLeftRight,
     Rocket,
   } from "@lucide/svelte";
   import { startMenuState } from "../states/StartMenuState.svelte";
   import { fsState } from "../stores/fileSystemState.svelte";
   import { uiState } from "../stores/uiState.svelte";
-  import { copyCardByHotkey } from "../stores/appState.svelte";
+  import {
+    copyCardByHotkey,
+    moveOrSwapTabAssignment,
+  } from "../stores/appState.svelte";
   import { hideAppWindow } from "../services/appWindow";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import {
@@ -185,6 +189,9 @@
   // Map of key code -> ShortcutInfo
   const assignments = $derived(startMenuState.assignments);
   let hoveredKey = $state<KeyInfo | null>(null);
+  let draggedKey = $state<string | null>(null);
+  let dragOverKey = $state<string | null>(null);
+  let lastDragEndAt = 0;
 
   // Layout settings from active tab
   const layout = $derived({
@@ -218,7 +225,87 @@
     }
   });
 
+  function canDropOnKey(key: KeyInfo): boolean {
+    return (
+      !!draggedKey &&
+      draggedKey !== key.code &&
+      isKeyAssignable(key.code) &&
+      !key.isHidden
+    );
+  }
+
+  function handleKeyDragStart(e: DragEvent, key: KeyInfo) {
+    if (!assignments[key.code] || !isKeyAssignable(key.code) || key.isHidden) {
+      e.preventDefault();
+      return;
+    }
+    e.stopPropagation();
+    draggedKey = key.code;
+    dragOverKey = null;
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("application/hotpaste-key", key.code);
+      e.dataTransfer.setData("text/plain", key.code);
+    }
+  }
+
+  function handleKeyDragOver(e: DragEvent, key: KeyInfo) {
+    if (!canDropOnKey(key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = "move";
+    }
+    if (dragOverKey !== key.code) {
+      dragOverKey = key.code;
+    }
+  }
+
+  function handleKeyDragEnter(e: DragEvent, key: KeyInfo) {
+    if (!canDropOnKey(key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragOverKey = key.code;
+  }
+
+  function handleKeyDragLeave(e: DragEvent, key: KeyInfo) {
+    const target = e.currentTarget as HTMLElement | null;
+    const related = e.relatedTarget as Node | null;
+    if (target && related && target.contains(related)) return;
+    if (dragOverKey === key.code) {
+      dragOverKey = null;
+    }
+  }
+
+  function handleKeyDrop(e: DragEvent, key: KeyInfo) {
+    const fromKey =
+      draggedKey || e.dataTransfer?.getData("application/hotpaste-key") || "";
+    const valid =
+      !!fromKey &&
+      fromKey !== key.code &&
+      isKeyAssignable(fromKey) &&
+      isKeyAssignable(key.code) &&
+      !key.isHidden;
+
+    draggedKey = null;
+    dragOverKey = null;
+    lastDragEndAt = Date.now();
+
+    if (!valid) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void moveOrSwapTabAssignment(fromKey, key.code);
+  }
+
+  function handleKeyDragEnd() {
+    draggedKey = null;
+    dragOverKey = null;
+    lastDragEndAt = Date.now();
+  }
+
   async function handleKeyClick(key: KeyInfo) {
+    if (Date.now() - lastDragEndAt < 120) return;
+
     if (["Escape", "Enter", "Space"].includes(key.code)) {
       await hideAppWindow();
       return;
@@ -319,6 +406,11 @@
   {@const assignment = assignments[key.code]}
   {@const clickable = isKeyClickable(key.code)}
   {@const tab = getTabForKey(key.code)}
+  {@const isDraggable = !!assignment && isKeyAssignable(key.code) && !key.isHidden}
+  {@const isDragging = draggedKey === key.code}
+  {@const isDropTarget = !!draggedKey && draggedKey !== key.code && isKeyAssignable(key.code) && !key.isHidden && dragOverKey === key.code}
+  {@const isDropMove = isDropTarget && !assignment}
+  {@const isDropSwap = isDropTarget && !!assignment}
   <button
     class="key"
     class:is-small={key.isSmall}
@@ -328,7 +420,20 @@
     class:disabled={!clickable}
     class:hidden={key.isHidden}
     class:has-tab-color={!!tab?.color}
+    class:dragging-key={isDragging}
+    class:drop-move={isDropMove}
+    class:drop-swap={isDropSwap}
     style="--key-width: {key.width || 1}; {tab?.color ? `--tab-color: ${tab.color}` : ''}"
+    draggable={isDraggable}
+    onmousedown={(e) => {
+      if (isDraggable) e.stopPropagation();
+    }}
+    ondragstart={(e) => handleKeyDragStart(e, key)}
+    ondragover={(e) => handleKeyDragOver(e, key)}
+    ondragenter={(e) => handleKeyDragEnter(e, key)}
+    ondragleave={(e) => handleKeyDragLeave(e, key)}
+    ondrop={(e) => handleKeyDrop(e, key)}
+    ondragend={handleKeyDragEnd}
     onmouseenter={() => (hoveredKey = key)}
     onmouseleave={() => (hoveredKey = null)}
     onclick={() => clickable && !key.isHidden && handleKeyClick(key)}
@@ -355,6 +460,11 @@
             {assignment.customLabel || assignment.name}
           </span>
         {/if}
+      </div>
+    {/if}
+    {#if isDropSwap}
+      <div class="drop-swap-badge" aria-hidden="true">
+        <ArrowLeftRight class="drop-swap-icon" />
       </div>
     {/if}
   </button>
@@ -639,6 +749,68 @@
     background: var(--color-surface-3);
     border: 1px solid
       color-mix(in srgb, var(--color-accent-cyan) 30%, var(--color-border));
+    cursor: grab;
+  }
+
+  .key.assigned:active {
+    cursor: grabbing;
+  }
+
+  .key.dragging-key {
+    opacity: 0.45;
+    transform: scale(0.95);
+    cursor: grabbing;
+  }
+
+  .key.drop-move {
+    border: 2px dashed var(--color-accent-cyan);
+    background: color-mix(
+      in srgb,
+      var(--color-accent-cyan) 14%,
+      var(--color-surface-2)
+    );
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--color-accent-cyan) 40%, transparent),
+      inset 0 0 10px
+        color-mix(in srgb, var(--color-accent-cyan) 22%, transparent);
+    transform: scale(1.03);
+    z-index: 5;
+  }
+
+  .key.drop-swap {
+    border: 2px solid var(--color-accent-violet);
+    background: color-mix(
+      in srgb,
+      var(--color-accent-violet) 16%,
+      var(--color-surface-2)
+    );
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--color-accent-violet) 45%, transparent),
+      inset 0 0 10px
+        color-mix(in srgb, var(--color-accent-violet) 25%, transparent);
+    transform: scale(1.03);
+    z-index: 5;
+  }
+
+  .drop-swap-badge {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--color-bg-primary) 55%, transparent);
+    backdrop-filter: blur(1px);
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  :global(.drop-swap-icon) {
+    width: 48%;
+    height: 48%;
+    color: var(--color-accent-violet);
+    filter: drop-shadow(
+      0 0 6px color-mix(in srgb, var(--color-accent-violet) 60%, transparent)
+    );
   }
 
   .key.disabled {

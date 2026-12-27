@@ -102,7 +102,11 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
           `Executing assignment action: ${assignment.name} (${assignment.path})`,
         );
         try {
-          await invoke("launch_program_by_path", { path: assignment.path });
+          if (assignment.type === "local") {
+            await invoke("launch_start_program", { name: assignment.path });
+          } else {
+            await invoke("launch_program_by_path", { path: assignment.path });
+          }
         } catch (err) {
           // Вікно лишається: сховане забрало б і причину, і спробу ще раз.
           const reason = err instanceof Error ? err.message : String(err);

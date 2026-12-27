@@ -6,12 +6,14 @@
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import { t } from "../i18n";
+  import { untrack } from "svelte";
   import { logService } from "../services/logService.svelte";
 
   const appState = getState();
   const tab = $derived(appState.activeSettingsTab);
 
   /** Local form state */
+  let currentTabPath = $state<string | null>(null);
   let displayName = $state("");
   let path = $state("");
   let icon = $state("");
@@ -37,18 +39,25 @@
   ];
 
   $effect(() => {
-    if (tab) {
-      displayName = tab.displayName || "";
-      path = tab.path || "";
-      icon = tab.icon || "";
-      color = tab.color || "";
-      type = tab.type || "snippets";
-      keyboardLayout = {
-        f1_f12: tab.keyboardLayout?.f1_f12 ?? true,
-        f13_f24: tab.keyboardLayout?.f13_f24 ?? false,
-        num_lock: tab.keyboardLayout?.num_lock ?? false,
-        navigation_pane: tab.keyboardLayout?.navigation_pane ?? false,
-      };
+    if (!tab) {
+      currentTabPath = null;
+      return;
+    }
+    if (tab.path !== currentTabPath) {
+      untrack(() => {
+        currentTabPath = tab.path;
+        displayName = tab.displayName || "";
+        path = tab.path || "";
+        icon = tab.icon || "";
+        color = tab.color || "";
+        type = tab.type || "snippets";
+        keyboardLayout = {
+          f1_f12: tab.keyboardLayout?.f1_f12 ?? true,
+          f13_f24: tab.keyboardLayout?.f13_f24 ?? false,
+          num_lock: tab.keyboardLayout?.num_lock ?? false,
+          navigation_pane: tab.keyboardLayout?.navigation_pane ?? false,
+        };
+      });
     }
   });
 
@@ -177,18 +186,21 @@
       <div class="color-grid" data-testid="tab-color-grid">
         {#each colorPresets as preset}
           <button
+            type="button"
             class="color-swatch"
             class:active={color === preset.value}
             style="background-color: {preset.value || 'color-mix(in srgb, var(--color-text-primary) 5%, transparent)'}"
             onclick={() => (color = preset.value)}
             title={preset.name}
+            aria-label={preset.name}
             data-testid="tab-color-preset-{preset.name.toLowerCase()}"
           ></button>
         {/each}
         <input 
           id="tab-color-custom" 
           type="color" 
-          bind:value={color} 
+          value={/^#[0-9a-fA-F]{6}$/.test(color) ? color : "#7b61ff"}
+          oninput={(e) => (color = e.currentTarget.value)}
           class="custom-color-picker" 
           data-testid="input-tab-custom-color"
         />
@@ -201,6 +213,7 @@
       <span class="edit-hint" data-testid="edit-hint">Ctrl+Enter — {t.common.save}</span>
       <div class="footer-btns">
         <button 
+          type="button"
           class="btn-primary" 
           onclick={handleSave}
           data-testid="btn-modal-save"

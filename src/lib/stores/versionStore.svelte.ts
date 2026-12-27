@@ -1,19 +1,19 @@
 // src/lib/stores/versionStore.svelte.ts
+export type UpdateModalMode = "install" | "cache-cleanup";
+
 let serverVersion = $state("0.0.0");
+let previousVersion = $state<string | null>(null);
 let isUpdateAvailable = $state(false);
 let needsManualRestart = $state(false);
+let mode = $state<UpdateModalMode>("cache-cleanup");
 
 /**
  * Дія, яка справді ВСТАНОВИТЬ оновлення, — або `null`, якщо такої немає.
  *
- * Це не деталь реалізації, а те, що мусить бачити інтерфейс. Доти кнопка
- * «Оновити» була одна на всі випадки, і в застосунку вона кликала
- * `relaunch()` — тобто перезапускала ту саму версію. Людина натискала
- * оновлення, застосунок перезапускався, версія лишалася стара, і пояснити це
- * не було чим.
- *
- * Тепер «знаємо про нову версію» і «вміємо її поставити» — різні факти, і
- * кнопка підписується за другим.
+ * Коли `installer === null`, вікно працює в режимі очищення старого кешу
+ * (`cache-cleanup`): видаляє застарілий кеш оболонки, cookies і тимчасові
+ * дані сесії після оновлення версії, не пересилаючи на порожню сторінку
+ * релізів і не зачіпаючи налаштування користувача.
  */
 let installer = $state<null | (() => Promise<void>)>(null);
 
@@ -21,11 +21,17 @@ export const versionStore = {
   get serverVersion() {
     return serverVersion;
   },
+  get previousVersion() {
+    return previousVersion;
+  },
   get isUpdateAvailable() {
     return isUpdateAvailable;
   },
   get needsManualRestart() {
     return needsManualRestart;
+  },
+  get mode() {
+    return mode;
   },
   get installer() {
     return installer;
@@ -34,11 +40,17 @@ export const versionStore = {
   setVersion(v: string) {
     serverVersion = v;
   },
+  setPreviousVersion(v: string | null) {
+    previousVersion = v;
+  },
   setUpdate(status: boolean) {
     isUpdateAvailable = status;
   },
   setManualRestart(status: boolean) {
     needsManualRestart = status;
+  },
+  setMode(nextMode: UpdateModalMode) {
+    mode = nextMode;
   },
   setInstaller(fn: null | (() => Promise<void>)) {
     installer = fn;

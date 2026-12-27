@@ -32,7 +32,7 @@ import { encodeForCard } from "../services/textEncoding";
 import { logService } from "../services/logService.svelte";
 import { uiState } from "./uiState.svelte";
 import { hotkeyState } from "./hotkeyState.svelte";
-import { QWERTY_CODES } from "../utils/keyboardLayout";
+import { QWERTY_CODES, getHotkeyLabel } from "../utils/keyboardLayout";
 import {
   lineMarks,
   remapStrikethrough,
@@ -105,6 +105,7 @@ export const fsState = {
   saveTabSettings,
   updateTabSettings,
   updateTabAssignment,
+  moveOrSwapTabAssignment,
   duplicateTab,
   moveTab,
   toggleStrikethrough,
@@ -1125,6 +1126,85 @@ async function updateTabAssignment(
     uiState.showToast(`Налаштування вкладки збережено`);
   } catch (err) {
     report("Failed to save tab settings", err, "Налаштування не збережено!");
+  }
+}
+
+async function moveOrSwapTabAssignment(
+  fromKey: string,
+  toKey: string,
+): Promise<void> {
+  if (!fromKey || !toKey || fromKey === toKey) return;
+
+  const targetTab = fsState.activeTab;
+  if (!targetTab) {
+    logService.error("fsstate", "moveOrSwapTabAssignment: No active tab found");
+    return;
+  }
+
+  if (targetTab.type !== "keyboard") {
+    logService.warn(
+      "fsstate",
+      `moveOrSwapTabAssignment: Target tab "${targetTab.name}" is not a keyboard tab (type: ${targetTab.type})`,
+    );
+    return;
+  }
+
+  type Outcome =
+    | { kind: "noop" }
+    | { kind: "move"; fromName: string }
+    | { kind: "swap"; fromName: string; toName: string };
+
+  const result: { outcome: Outcome } = { outcome: { kind: "noop" } };
+
+  try {
+    await editConfigs(["__root__", targetTab.path], (configs) => {
+      const own = (configs[targetTab.path].tab ??= {});
+      const next = { ...(own.assignments ?? {}) };
+      const source = next[fromKey];
+      if (!source) return;
+
+      const dest = next[toKey];
+      const fromName = source.customLabel || source.name;
+
+      if (dest) {
+        next[toKey] = source;
+        next[fromKey] = dest;
+        result.outcome = {
+          kind: "swap",
+          fromName,
+          toName: dest.customLabel || dest.name,
+        };
+      } else {
+        next[toKey] = source;
+        delete next[fromKey];
+        result.outcome = { kind: "move", fromName };
+      }
+
+      own.assignments = next;
+      targetTab.assignments = { ...next };
+
+      if (targetTab.path !== "__root__") {
+        const listed = (configs.__root__.tabs ??= {});
+        const rootEntry = (listed[targetTab.path] ??= {});
+        rootEntry.assignments = { ...next };
+      }
+    });
+
+    if (result.outcome.kind === "swap") {
+      uiState.showToast(
+        `Поміняно місцями: ${result.outcome.fromName} ↔ ${result.outcome.toName}`,
+      );
+    } else if (result.outcome.kind === "move") {
+      uiState.showToast(
+        `Переміщено: ${result.outcome.fromName} (${getHotkeyLabel(fromKey)} → ${getHotkeyLabel(toKey)})`,
+      );
+    }
+  } catch (err) {
+    report(
+      "Failed to move or swap tab assignment",
+      err,
+      "Не вдалося перемістити програму!",
+    );
   }
 }
 

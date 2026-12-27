@@ -62,7 +62,7 @@
       handleClose();
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (CARD_CODES.includes(e.code)) {
       e.preventDefault();
       e.stopPropagation();
@@ -97,6 +97,7 @@
           <h2 data-testid="modal-title">{t.cards.hotkey}: {card.name}</h2>
         </div>
         <button 
+          type="button"
           class="btn-close" 
           onclick={handleClose} 
           aria-label={t.common.cancel}
@@ -116,6 +117,7 @@
             <div class="keyboard-row">
               {#each row as code}
                 <button 
+                  type="button"
                   class="key-btn" 
                   class:active={card.hotkey === code}
                   class:is-custom={card.isCustomHotkey}
@@ -133,6 +135,7 @@
 
         <div class="actions-row">
           <button 
+            type="button"
             class="btn-reset" 
             onclick={handleReset}
             data-testid="btn-hotkey-reset"
@@ -140,6 +143,7 @@
             {t.common.default}
           </button>
           <button 
+            type="button"
             class="btn-clear" 
             onclick={handleClear}
             data-testid="btn-hotkey-clear"

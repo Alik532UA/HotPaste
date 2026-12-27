@@ -95,6 +95,7 @@
     <div class="tab-bar" role="tablist" aria-label={t.app.title}>
       {#each appState.tabs as tab, i (tab.path)}
         <button
+          type="button"
           class="tab"
           class:active={appState.activeTabIndex === i}
           class:has-custom-color={!!tab.color}
@@ -129,7 +130,7 @@
       {/each}
 
       <!-- Add Tab Button -->
-      <button class="add-tab-btn" onclick={handleAddTab} title={t.tabs.add} data-testid="btn-add-tab">
+      <button type="button" class="add-tab-btn" onclick={handleAddTab} title={t.tabs.add} data-testid="btn-add-tab">
         <Plus size={16} />
       </button>
     </div>
@@ -138,6 +139,7 @@
     {#if appState.activeTab?.type !== 'keyboard'}
       <div class="search-container">
         <button 
+          type="button"
           class="selection-toggle-btn" 
           class:active={appState.isSelectionMode}
           onclick={toggleSelectionMode}

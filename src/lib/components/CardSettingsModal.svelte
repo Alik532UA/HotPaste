@@ -80,7 +80,10 @@
           icon: icon || null,
           color: color || null,
           borderColor: borderColor || null,
-          confirmCount: confirmCount || 1,
+          confirmCount: Math.min(
+            10,
+            Math.max(1, Math.round(Number.isFinite(confirmCount) ? confirmCount : 1)),
+          ),
         }, fileName);
         closeSettings();
       } catch (error) {
@@ -186,11 +189,13 @@
                 <span class="identity-label">{t.cards.icon}</span>
                 <div class="identity-controls">
                   <button
+                    type="button"
                     class="action-square-btn"
                     class:active={!!icon}
                     onclick={() => openIconPicker(icon, (v) => (icon = v), t.cards.settings)}
                     data-testid="btn-card-icon-picker"
                     title={t.cards.icon}
+                    aria-label={t.cards.icon}
                   >
                     {#if icon}
                       <IconRenderer icon={icon} size={20} />
@@ -219,11 +224,13 @@
                 <span class="identity-label">{t.cards.hotkey}</span>
                 <div class="identity-controls">
                   <button
+                    type="button"
                     class="action-square-btn"
                     class:active={!!hotkey}
                     onclick={() => openHotkeyPicker(card, (code) => { hotkey = code; })}
                     data-testid="btn-card-hotkey-picker"
                     title={t.cards.hotkey}
+                    aria-label={t.cards.hotkey}
                   >
                     {#if hotkey}
                       <span class="hotkey-text-compact">{appState.getHotkeyLabel(hotkey)}</span>
@@ -299,7 +306,8 @@
                     <div class="custom-color-swatch-wrapper" title={t.common.custom}>
                       <input 
                         type="color" 
-                        bind:value={color} 
+                        value={/^#[0-9a-fA-F]{6}$/.test(color) ? color : "#7b61ff"}
+                        oninput={(e) => (color = e.currentTarget.value)}
                         class="custom-color-input-hidden" 
                         id="custom-color-trigger"
                         data-testid="input-custom-color"
@@ -337,7 +345,8 @@
                     <div class="custom-color-swatch-wrapper" title={t.common.custom}>
                       <input 
                         type="color" 
-                        bind:value={borderColor} 
+                        value={/^#[0-9a-fA-F]{6}$/.test(borderColor) ? borderColor : "#7b61ff"}
+                        oninput={(e) => (borderColor = e.currentTarget.value)}
                         class="custom-color-input-hidden" 
                         id="custom-border-trigger"
                         data-testid="input-custom-border"

@@ -730,4 +730,123 @@ describe("паралельні зміни _hotpaste.json", () => {
     expect(saved.tab.assignments.KeyT.name).toBe("Telegram");
     expect(saved.tab.assignments.KeyG.name).toBe("Chrome");
   });
+
+  it("moveOrSwapTabAssignment переносить програму на порожню клавішу без втрати зовнішніх змін", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            assignments: {
+              KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+
+    // Зовнішня зміна на диску перед перетягуванням
+    world.disk.put(
+      `main/${CONFIG}`,
+      json({
+        tab: {
+          type: "keyboard",
+          assignments: {
+            KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+            KeyT: { name: "Telegram", path: "C:/tg.lnk", type: "start" },
+          },
+        },
+        cards: {},
+      }),
+    );
+
+    await fsState.moveOrSwapTabAssignment("KeyG", "Comma");
+
+    const savedTab = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    const savedRoot = JSON.parse(world.disk.text(CONFIG) ?? "{}");
+    expect(savedTab.tab.assignments.KeyG).toBeUndefined();
+    expect(savedTab.tab.assignments.Comma.name).toBe("Chrome");
+    expect(savedTab.tab.assignments.KeyT.name).toBe("Telegram");
+    expect(savedRoot.tabs.main.assignments.Comma.name).toBe("Chrome");
+    expect(savedRoot.tabs.main.assignments.KeyG).toBeUndefined();
+    expect(toasts.at(-1)).toBe("Переміщено: Chrome (G → ,)");
+  });
+
+  it("moveOrSwapTabAssignment атомарно міняє місцями дві зайняті клавіші", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            assignments: {
+              KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+              KeyC: { name: "Claude", path: "C:/claude.lnk", type: "start" },
+              KeyT: { name: "Telegram", path: "C:/tg.lnk", type: "start" },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+
+    await fsState.moveOrSwapTabAssignment("KeyG", "KeyC");
+
+    const savedTab = JSON.parse(world.disk.text(`main/${CONFIG}`) ?? "{}");
+    const savedRoot = JSON.parse(world.disk.text(CONFIG) ?? "{}");
+    expect(savedTab.tab.assignments.KeyG.name).toBe("Claude");
+    expect(savedTab.tab.assignments.KeyC.name).toBe("Chrome");
+    expect(savedTab.tab.assignments.KeyT.name).toBe("Telegram");
+    expect(savedRoot.tabs.main.assignments.KeyG.name).toBe("Claude");
+    expect(savedRoot.tabs.main.assignments.KeyC.name).toBe("Chrome");
+    expect(toasts.at(-1)).toBe("Поміняно місцями: Chrome ↔ Claude");
+  });
+
+  it("moveOrSwapTabAssignment ігнорує порожнє джерело й ту саму клавішу", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            assignments: {
+              KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+    const writeSpy = vi.spyOn(world.disk.plugin, "writeFile");
+    toasts = [];
+
+    await fsState.moveOrSwapTabAssignment("KeyG", "KeyG");
+    await fsState.moveOrSwapTabAssignment("KeyZ", "Comma");
+
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(toasts).toEqual([]);
+  });
+
+  it("moveOrSwapTabAssignment не перезаписує пошкоджений _hotpaste.json", async () => {
+    await open(
+      {
+        [`main/${CONFIG}`]: json({
+          tab: {
+            type: "keyboard",
+            assignments: {
+              KeyG: { name: "Chrome", path: "C:/chrome.lnk", type: "start" },
+            },
+          },
+        }),
+      },
+      "main",
+    );
+
+    world.disk.put(`main/${CONFIG}`, "{ broken json");
+    toasts = [];
+
+    await fsState.moveOrSwapTabAssignment("KeyG", "Comma");
+
+    expect(world.disk.text(`main/${CONFIG}`)).toBe("{ broken json");
+    expect(toasts.at(-1)).toContain("пошкоджено, тому зміни не збережено");
+  });
 });
