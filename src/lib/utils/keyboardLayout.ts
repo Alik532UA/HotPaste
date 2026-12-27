@@ -224,8 +224,12 @@ export type KeyDisplayMode = "icon" | "text" | "both" | "none";
 export function resolveKeyDisplayMode(
   assignmentMode?: "default" | KeyDisplayMode,
   tabDefaultMode?: KeyDisplayMode,
+  options?: { isNavKey?: boolean; navDefaultMode?: KeyDisplayMode | null },
 ): KeyDisplayMode {
   if (!assignmentMode || assignmentMode === "default") {
+    if (options?.isNavKey && options.navDefaultMode) {
+      return options.navDefaultMode;
+    }
     return tabDefaultMode ?? "icon";
   }
   return assignmentMode;

@@ -76,7 +76,13 @@
   const hasExistingAssignment = $derived(
     !!(context && context.tab.assignments?.[context.key]),
   );
-  const tabDefaultMode = $derived(context?.tab.defaultDisplayMode ?? "icon");
+  const isNavKey = $derived(!!context?.key.startsWith("Nav"));
+  const tabDefaultMode = $derived(
+    resolveKeyDisplayMode("default", context?.tab.defaultDisplayMode, {
+      isNavKey,
+      navDefaultMode: context?.tab.navDefaultDisplayMode,
+    }),
+  );
   const tabDefaultModeLabel = $derived(getDisplayModeLabel(tabDefaultMode));
   const previewMode = $derived(
     resolveKeyDisplayMode(selectedProg?.displayMode, tabDefaultMode),

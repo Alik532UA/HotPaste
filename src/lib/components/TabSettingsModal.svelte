@@ -43,6 +43,7 @@
     navigation_pane: false,
   });
   let defaultDisplayMode = $state<KeyDisplayMode>("icon");
+  let navDefaultDisplayMode = $state<"inherit" | KeyDisplayMode>("inherit");
 
   const displayModeOptions: {
     id: KeyDisplayMode;
@@ -94,6 +95,7 @@
           navigation_pane: tab.keyboardLayout?.navigation_pane ?? false,
         };
         defaultDisplayMode = tab.defaultDisplayMode ?? "icon";
+        navDefaultDisplayMode = tab.navDefaultDisplayMode ?? "inherit";
       });
     }
   });
@@ -123,6 +125,10 @@
           keyboardLayout: type === 'keyboard' ? keyboardLayout : undefined,
           defaultDisplayMode:
             type === 'keyboard' ? defaultDisplayMode : undefined,
+          navDefaultDisplayMode:
+            type === 'keyboard' && navDefaultDisplayMode !== 'inherit'
+              ? navDefaultDisplayMode
+              : undefined,
         }, path);
         closeTabSettings();
       } catch (error) {
@@ -223,6 +229,26 @@
           </div>
         {/if}
       </div>
+
+      {#if keyboardLayout.navigation_pane}
+        <div class="form-group" data-testid="form-group-nav-default-mode">
+          <label for="nav-default-mode-select" class="label-text">
+            Режим для Navigation Pane (Nav01–Nav30)
+          </label>
+          <select
+            id="nav-default-mode-select"
+            class="nav-mode-select"
+            bind:value={navDefaultDisplayMode}
+            data-testid="select-nav-default-mode"
+          >
+            <option value="inherit">Як у основної клавіатури</option>
+            <option value="icon">Тільки іконка</option>
+            <option value="text">Тільки текст</option>
+            <option value="both">Іконка + Текст</option>
+            <option value="none">Приховати</option>
+          </select>
+        </div>
+      {/if}
     {/if}
 
     <!-- Display Name -->
@@ -492,6 +518,18 @@
     border-color: var(--color-accent-violet);
     color: var(--color-accent-violet);
     background: color-mix(in srgb, var(--color-accent-violet) 10%, transparent);
+  }
+
+  .nav-mode-select {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-text-primary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
   }
 
   .color-swatch {

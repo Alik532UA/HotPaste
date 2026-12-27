@@ -66,6 +66,10 @@ export const TabConfigSchema = z.object({
   assignments: z.record(z.string(), ShortcutInfoSchema).optional(),
   keyboardLayout: KeyboardLayoutSchema.optional(),
   defaultDisplayMode: z.enum(["icon", "text", "both", "none"]).optional(),
+  navDefaultDisplayMode: z
+    .enum(["icon", "text", "both", "none"])
+    .nullable()
+    .optional(),
   order: z.array(z.string()).optional().default([]), // Card order inside tab
   tabOrder: z.array(z.string()).optional().default([]), // Tab order inside root
 });

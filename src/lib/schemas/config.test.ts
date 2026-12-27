@@ -96,5 +96,23 @@ describe("HotPasteConfigSchema", () => {
       ),
     ).toBe("icon");
     expect(resolveKeyDisplayMode(undefined, undefined)).toBe("icon");
+    expect(
+      resolveKeyDisplayMode(undefined, "both", {
+        isNavKey: true,
+        navDefaultMode: "icon",
+      }),
+    ).toBe("icon");
+    expect(
+      resolveKeyDisplayMode("text", "both", {
+        isNavKey: true,
+        navDefaultMode: "icon",
+      }),
+    ).toBe("text");
+    expect(
+      resolveKeyDisplayMode(undefined, "both", {
+        isNavKey: false,
+        navDefaultMode: "icon",
+      }),
+    ).toBe("both");
   });
 });

@@ -120,6 +120,8 @@ export interface Tab {
   keyboardLayout?: KeyboardLayoutSettings;
   /** Default display mode for keyboard keys without an explicit override */
   defaultDisplayMode?: KeyDisplayMode;
+  /** Optional separate default display mode for narrow Navigation Pane keys (Nav01-Nav30) */
+  navDefaultDisplayMode?: KeyDisplayMode | null;
 }
 
 // ============================================
@@ -156,6 +158,8 @@ export interface TabConfigEntry {
   keyboardLayout?: KeyboardLayoutSettings;
   /** Default display mode for keyboard keys without an explicit override */
   defaultDisplayMode?: KeyDisplayMode;
+  /** Optional separate default display mode for narrow Navigation Pane keys (Nav01-Nav30) */
+  navDefaultDisplayMode?: KeyDisplayMode | null;
 }
 
 export interface HotPasteConfig {

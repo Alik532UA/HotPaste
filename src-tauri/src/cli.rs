@@ -49,6 +49,7 @@ SUBCOMMANDS
                             configure keyboard tab layout modules
   tab-settings <tab> [--display-name S] [--icon S] [--color S] [--type snippets|keyboard]
                [--default-display-mode icon|text|both|none]
+               [--nav-default-display-mode inherit|icon|text|both|none]
                             update tab metadata without wiping other fields
   key-list <tab>            list hotkey assignments of a keyboard tab
   key-set <tab> <keyCode> --name <name> --path <path>
@@ -652,6 +653,7 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
         .and_then(Value::as_object);
     let layout = tab.and_then(|t| t.get("keyboardLayout")).cloned();
     let default_display_mode = tab.and_then(|t| t.get("defaultDisplayMode")).cloned();
+    let nav_default_display_mode = tab.and_then(|t| t.get("navDefaultDisplayMode")).cloned();
 
     json!({
         "path": path,
@@ -663,7 +665,8 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
         "cardCount": card_count,
         "assignmentCount": assignments.map_or(0, |a| a.len()),
         "keyboardLayout": layout.unwrap_or(Value::Null),
-        "defaultDisplayMode": default_display_mode.unwrap_or(Value::Null)
+        "defaultDisplayMode": default_display_mode.unwrap_or(Value::Null),
+        "navDefaultDisplayMode": nav_default_display_mode.unwrap_or(Value::Null)
     })
 }
 
@@ -852,6 +855,7 @@ fn set_tab_settings(
     color: Option<Value>,
     tab_type: Option<&str>,
     default_display_mode: Option<&str>,
+    nav_default_display_mode: Option<&str>,
 ) -> Result<Value, String> {
     validate_tab_name(tab_name)?;
     let dir = tab_dir(root, tab_name);
@@ -867,6 +871,13 @@ fn set_tab_settings(
         if !matches!(m, "icon" | "text" | "both" | "none") {
             return Err(format!(
                 "invalid defaultDisplayMode '{m}' (expected icon, text, both, none)"
+            ));
+        }
+    }
+    if let Some(m) = nav_default_display_mode {
+        if !matches!(m, "inherit" | "icon" | "text" | "both" | "none") {
+            return Err(format!(
+                "invalid navDefaultDisplayMode '{m}' (expected inherit, icon, text, both, none)"
             ));
         }
     }
@@ -886,6 +897,13 @@ fn set_tab_settings(
     }
     if let Some(m) = default_display_mode {
         tab_obj.insert("defaultDisplayMode".into(), json!(m));
+    }
+    if let Some(m) = nav_default_display_mode {
+        if m == "inherit" {
+            tab_obj.insert("navDefaultDisplayMode".into(), Value::Null);
+        } else {
+            tab_obj.insert("navDefaultDisplayMode".into(), json!(m));
+        }
     }
     write_config_atomic(root, tab_name, &cfg)?;
     sync_root_tab_entry(root, tab_name, &cfg)?;
@@ -1231,6 +1249,7 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
                 flag_str(&flags, "color").map(|s| json!(s)),
                 flag_str(&flags, "type"),
                 flag_str(&flags, "default-display-mode"),
+                flag_str(&flags, "nav-default-display-mode"),
             )
             .map_err(CliError::Run)
         }
@@ -1499,6 +1518,7 @@ fn call_mcp_tool(root: &Path, name: &str, args: &Value) -> Result<Value, String>
             args.get("color").cloned(),
             s("type"),
             s("defaultDisplayMode"),
+            s("navDefaultDisplayMode"),
         ),
         "hotpaste_list_key_assignments" => list_key_assignments(root, req_s("tab")?),
         "hotpaste_set_key_assignment" => set_key_assignment(
@@ -1775,6 +1795,7 @@ mod tests {
             None,
             None,
             Some("text"),
+            Some("icon"),
         )
         .unwrap();
 
@@ -1807,6 +1828,7 @@ mod tests {
 
         let cfg = read_config(&root, "kb").unwrap();
         assert_eq!(cfg["tab"]["defaultDisplayMode"], "text");
+        assert_eq!(cfg["tab"]["navDefaultDisplayMode"], "icon");
         assert!(cfg["tab"]["assignments"]["KeyA"].get("displayMode").is_none());
         assert_eq!(cfg["tab"]["assignments"]["KeyB"]["displayMode"], "icon");
 

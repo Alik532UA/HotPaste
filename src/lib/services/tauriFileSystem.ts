@@ -247,6 +247,9 @@ export class TauriFileSystemService implements IFileSystemService {
               config.tab?.keyboardLayout || rootTabMeta.keyboardLayout,
             defaultDisplayMode:
               config.tab?.defaultDisplayMode || rootTabMeta.defaultDisplayMode,
+            navDefaultDisplayMode:
+              config.tab?.navDefaultDisplayMode ||
+              rootTabMeta.navDefaultDisplayMode,
           });
         }
       } else if (entry.isFile) {

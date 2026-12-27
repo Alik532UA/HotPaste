@@ -502,6 +502,8 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
       tab.keyboardLayout = config.tab.keyboardLayout;
     if (config.tab.defaultDisplayMode !== undefined)
       tab.defaultDisplayMode = config.tab.defaultDisplayMode;
+    if (config.tab.navDefaultDisplayMode !== undefined)
+      tab.navDefaultDisplayMode = config.tab.navDefaultDisplayMode;
     tab.name =
       tab.displayName || (tab.path === "__root__" ? "Файли" : tab.path);
   }
@@ -1047,6 +1049,8 @@ async function updateTabSettings(
   if ("keyboardLayout" in settings) patch.keyboardLayout = tab.keyboardLayout;
   if ("defaultDisplayMode" in settings)
     patch.defaultDisplayMode = tab.defaultDisplayMode;
+  if ("navDefaultDisplayMode" in settings)
+    patch.navDefaultDisplayMode = tab.navDefaultDisplayMode ?? null;
 
   try {
     await editConfigs(["__root__", tab.path], (configs) => {

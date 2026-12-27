@@ -428,7 +428,16 @@
 
 {#snippet renderKey(key: KeyInfo)}
   {@const assignment = assignments[key.code]}
-  {@const effectiveMode = assignment ? resolveKeyDisplayMode(assignment.displayMode, fsState.activeTab?.defaultDisplayMode) : null}
+  {@const effectiveMode = assignment
+    ? resolveKeyDisplayMode(
+        assignment.displayMode,
+        fsState.activeTab?.defaultDisplayMode,
+        {
+          isNavKey: key.code.startsWith("Nav"),
+          navDefaultMode: fsState.activeTab?.navDefaultDisplayMode,
+        },
+      )
+    : null}
   {@const clickable = isKeyClickable(key.code)}
   {@const tab = getTabForKey(key.code)}
   {@const isDraggable = !!assignment && isKeyAssignable(key.code) && !key.isHidden}
