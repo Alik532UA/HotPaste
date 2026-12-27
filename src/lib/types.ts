@@ -66,8 +66,25 @@ export interface SubfolderMenu {
   onSelect: (filter: string) => void;
 }
 
+/** Меню зайнятої клавіші віртуальної клавіатури. */
+export interface KeyboardKeyMenu {
+  type: "keyboard-key-menu";
+  keyCode: string;
+  keyLabel: string;
+  assignment: ShortcutInfo;
+  onRun: () => void;
+  onConfigure: () => void;
+  onCopyPath: () => void;
+  onClear: () => void;
+}
+
 /** Те, над чим відкрито контекстне меню. */
-export type ContextMenuTarget = Card | Tab | AddTabMenu | SubfolderMenu;
+export type ContextMenuTarget =
+  | Card
+  | Tab
+  | AddTabMenu
+  | SubfolderMenu
+  | KeyboardKeyMenu;
 
 export type TabType = "snippets" | "keyboard";
 

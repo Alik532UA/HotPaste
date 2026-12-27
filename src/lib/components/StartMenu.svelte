@@ -11,6 +11,7 @@
   import {
     copyCardByHotkey,
     moveOrSwapTabAssignment,
+    updateTabAssignment,
   } from "../stores/appState.svelte";
   import { hideAppWindow } from "../services/appWindow";
   import IconRenderer from "./ui/IconRenderer.svelte";
@@ -336,6 +337,31 @@
   function handleKeyContextMenu(e: MouseEvent, key: KeyInfo) {
     e.preventDefault();
     if (!isKeyAssignable(key.code)) return;
+    const assignment = assignments[key.code];
+    if (assignment && !e.shiftKey) {
+      uiState.openContextMenu(e.clientX, e.clientY, {
+        type: "keyboard-key-menu",
+        keyCode: key.code,
+        keyLabel: getHotkeyLabel(key.code),
+        assignment,
+        onRun: () => {
+          void copyCardByHotkey(key.code);
+        },
+        onConfigure: () => openPicker(key),
+        onCopyPath: () => {
+          void navigator.clipboard
+            ?.writeText(assignment.path)
+            .then(() => uiState.showToast("Шлях скопійовано"))
+            .catch(() =>
+              uiState.showToast("Не вдалося скопіювати шлях", "error"),
+            );
+        },
+        onClear: () => {
+          void updateTabAssignment(key.code, "none");
+        },
+      });
+      return;
+    }
     openPicker(key);
   }
 

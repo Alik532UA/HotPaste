@@ -14,7 +14,7 @@
     moveCardRelative,
     openTabInExplorer,
   } from "../stores/appState.svelte";
-  import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2 } from "@lucide/svelte";
+  import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2, Play } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { t } from "../i18n";
   import IconRenderer from "./ui/IconRenderer.svelte";
@@ -31,6 +31,9 @@
   );
   const subfolderMenu = $derived(
     target && "type" in target && target.type === "subfolder-filter-menu" ? target : null,
+  );
+  const keyMenu = $derived(
+    target && "type" in target && target.type === "keyboard-key-menu" ? target : null,
   );
 
   let menuElement = $state<HTMLElement | null>(null);
@@ -130,7 +133,7 @@
   >
     <div class="menu-header">
       <span class="card-name" data-testid="menu-title">
-        {#if card}{card?.name}{:else if tab}{tab?.name}{:else if addTabMenu}{t.tabs.add}{:else if subfolderMenu}Фільтр{:else}Menu{/if}
+        {#if card}{card?.name}{:else if tab}{tab?.name}{:else if addTabMenu}{t.tabs.add}{:else if subfolderMenu}Фільтр{:else if keyMenu}{keyMenu.assignment.customLabel || keyMenu.assignment.name} ({keyMenu.keyLabel}){:else}Menu{/if}
       </span>
     </div>
 
@@ -174,6 +177,26 @@
           {#if subfolderMenu.activeFilter === folder}<Check size={14} class="shortcut" />{/if}
         </button>
       {/each}
+
+    {:else if keyMenu}
+      <button class="menu-item" onclick={() => handleAction(keyMenu.onRun)} role="menuitem" data-testid="menu-item-key-run">
+        <Play size={14} />
+        <span>Запустити</span>
+        <span class="shortcut">{keyMenu.keyLabel}</span>
+      </button>
+      <button class="menu-item" onclick={() => handleAction(keyMenu.onConfigure)} role="menuitem" data-testid="menu-item-key-configure">
+        <Settings size={14} />
+        <span>Налаштувати</span>
+      </button>
+      <button class="menu-item" onclick={() => handleAction(keyMenu.onCopyPath)} role="menuitem" data-testid="menu-item-key-copy-path">
+        <Copy size={14} />
+        <span>Скопіювати шлях</span>
+      </button>
+      <div class="divider" role="separator"></div>
+      <button class="menu-item danger" onclick={() => handleAction(keyMenu.onClear)} role="menuitem" data-testid="menu-item-key-clear">
+        <Trash2 size={14} />
+        <span>Очистити призначення</span>
+      </button>
 
     {:else if addTabMenu}
       <button class="menu-item" onclick={() => handleAction(addTabMenu.onAddSnippets)} role="menuitem" data-testid="menu-item-add-snippets">
