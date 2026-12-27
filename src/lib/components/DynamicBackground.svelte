@@ -30,11 +30,15 @@
     .dynamic-bg-container {
         position: fixed;
         inset: 0;
-        z-index: -1;
+        z-index: 0;
         pointer-events: none;
         overflow: hidden;
-        background-color: var(--color-bg-primary);
-        transition: background-color 0.3s ease;
+        background: var(--color-bg-primary);
+        transition: background 0.3s ease;
+    }
+
+    :global(html.is-tauri) .dynamic-bg-container {
+        border-radius: var(--radius-window);
     }
 
     .bg-layer {

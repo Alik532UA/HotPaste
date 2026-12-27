@@ -942,7 +942,7 @@
   .start-menu-container {
     position: absolute;
     inset: 0;
-    z-index: 1000;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;

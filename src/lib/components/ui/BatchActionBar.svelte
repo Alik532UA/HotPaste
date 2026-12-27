@@ -133,7 +133,7 @@
     align-items: center;
     gap: 24px;
     box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 5%, transparent) inset;
-    z-index: 1000;
+    z-index: 1500;
     backdrop-filter: blur(24px);
   }
 

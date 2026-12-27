@@ -56,7 +56,7 @@
         font-size: 1.25rem;
         font-weight: 700;
         box-shadow: var(--shadow-lg), 0 0 40px color-mix(in srgb, var(--toast-accent) 20%, transparent);
-        z-index: 3000;
+        z-index: 6000;
         animation: toastPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         backdrop-filter: blur(32px);
     }

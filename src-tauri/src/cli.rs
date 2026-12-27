@@ -59,6 +59,8 @@ SUBCOMMANDS
                             assign a program or allowed URI to a keyboard key
   key-remove <tab> <keyCode>
                             remove a key assignment
+  key-reset-display-modes <tab>
+                            remove per-key displayMode overrides so all keys inherit tab default
   key-clear <tab> --confirm clear all assignments on a keyboard tab
   card-list <tab>           list snippet cards in a tab
   card-create <tab> <fileName> --content <text> [--display-name S] [--hotkey KEY]
@@ -510,6 +512,14 @@ fn api_commands_json() -> Value {
             "params": {
                 "tab": "required tab folder name",
                 "keyCode": "required physical key code"
+            }
+        },
+        {
+            "id": "key-reset-display-modes",
+            "mcpTool": "hotpaste_reset_key_display_modes",
+            "description": "Remove explicit per-key displayMode overrides so every key inherits the tab's defaultDisplayMode.",
+            "params": {
+                "tab": "required keyboard tab folder name"
             }
         },
         {
@@ -1021,6 +1031,41 @@ fn remove_key_assignment(root: &Path, tab_name: &str, key_code: &str) -> Result<
     Ok(json!({ "ok": true, "tab": tab_name, "keyCode": key_code, "removed": removed }))
 }
 
+fn reset_key_display_modes(root: &Path, tab_name: &str) -> Result<Value, String> {
+    validate_tab_name(tab_name)?;
+    let dir = tab_dir(root, tab_name);
+    if !dir.is_dir() {
+        return Err(format!("tab '{tab_name}' does not exist"));
+    }
+    let mut cfg = read_config(root, tab_name)?;
+    let mut reset_count = 0usize;
+
+    if let Some(assignments) = cfg
+        .get_mut("tab")
+        .and_then(|t| t.get_mut("assignments"))
+        .and_then(Value::as_object_mut)
+    {
+        for (_key, item) in assignments.iter_mut() {
+            if let Some(obj) = item.as_object_mut() {
+                if obj.remove("displayMode").is_some() {
+                    reset_count += 1;
+                }
+            }
+        }
+    }
+
+    if reset_count > 0 {
+        write_config_atomic(root, tab_name, &cfg)?;
+        sync_root_tab_entry(root, tab_name, &cfg)?;
+    }
+
+    Ok(json!({
+        "ok": true,
+        "tab": tab_name,
+        "resetCount": reset_count
+    }))
+}
+
 fn clear_key_assignments(root: &Path, tab_name: &str, confirmed: bool) -> Result<Value, String> {
     if !confirmed {
         return Err("clearing all key assignments requires confirm=true / --confirm".into());
@@ -1294,6 +1339,12 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
                 .ok_or_else(|| CliError::Usage("key-remove requires <keyCode>".into()))?;
             remove_key_assignment(root, tab, key_code).map_err(CliError::Run)
         }
+        "key-reset-display-modes" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("key-reset-display-modes requires <tab>".into()))?;
+            reset_key_display_modes(root, tab).map_err(CliError::Run)
+        }
         "key-clear" => {
             let tab = pos
                 .first()
@@ -1453,6 +1504,15 @@ fn mcp_tools_list() -> Value {
             }
         },
         {
+            "name": "hotpaste_reset_key_display_modes",
+            "description": "Remove per-key displayMode overrides so every key on the keyboard tab inherits defaultDisplayMode.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "tab": { "type": "string" } },
+                "required": ["tab"]
+            }
+        },
+        {
             "name": "hotpaste_clear_key_assignments",
             "description": "Clear all key assignments on a keyboard tab (requires confirm=true).",
             "inputSchema": {
@@ -1538,6 +1598,7 @@ fn call_mcp_tool(root: &Path, name: &str, args: &Value) -> Result<Value, String>
         "hotpaste_remove_key_assignment" => {
             remove_key_assignment(root, req_s("tab")?, req_s("keyCode")?)
         }
+        "hotpaste_reset_key_display_modes" => reset_key_display_modes(root, req_s("tab")?),
         "hotpaste_clear_key_assignments" => {
             clear_key_assignments(root, req_s("tab")?, b("confirm").unwrap_or(false))
         }
@@ -1834,6 +1895,15 @@ mod tests {
 
         let root_cfg = read_config(&root, "__root__").unwrap();
         assert_eq!(root_cfg["tabs"]["kb"]["defaultDisplayMode"], "text");
+
+        let reset = reset_key_display_modes(&root, "kb").unwrap();
+        assert_eq!(reset["resetCount"], 1);
+        let after = read_config(&root, "kb").unwrap();
+        assert!(after["tab"]["assignments"]["KeyB"].get("displayMode").is_none());
+        let after_root = read_config(&root, "__root__").unwrap();
+        assert!(after_root["tabs"]["kb"]["assignments"]["KeyB"]
+            .get("displayMode")
+            .is_none());
 
         let _ = fs::remove_dir_all(&root);
     }

@@ -23,11 +23,12 @@ export abstract class CanvasEngine {
       // Initial setup
       this.width = this.canvas.clientWidth;
       this.height = this.canvas.clientHeight;
-      this.canvas.width = this.width;
-      this.canvas.height = this.height;
-      this.lastWidth = this.width;
-
-      this.init();
+      if (this.width > 0 && this.height > 0) {
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+        this.lastWidth = this.width;
+        this.init();
+      }
       this.startLoop();
 
       window.addEventListener("resize", this.handleResizeBound);
@@ -52,7 +53,17 @@ export abstract class CanvasEngine {
   private startLoop() {
     const loop = () => {
       if (!this.canvas || !this.ctx) return;
-      this.draw();
+      // If canvas mounted at 0x0 during transition, initialize as soon as laid out
+      if (
+        (this.canvas.width === 0 || this.canvas.height === 0) &&
+        this.canvas.clientWidth > 0 &&
+        this.canvas.clientHeight > 0
+      ) {
+        this.handleResize();
+      }
+      if (this.width > 0 && this.height > 0) {
+        this.draw();
+      }
       this.animationId = requestAnimationFrame(loop);
     };
     loop();
@@ -73,10 +84,15 @@ export abstract class CanvasEngine {
 
     const newWidth = this.canvas.clientWidth;
     const newHeight = this.canvas.clientHeight;
+    if (newWidth === 0 || newHeight === 0) return;
 
     // Ignore tiny vertical-only resizes (mobile address bar), but update on
     // width changes or substantial height changes (e.g. minimal mode toggle).
-    if (newWidth === this.lastWidth && Math.abs(newHeight - this.height) < 120)
+    if (
+      this.canvas.width > 0 &&
+      newWidth === this.lastWidth &&
+      Math.abs(newHeight - this.height) < 120
+    )
       return;
 
     this.lastWidth = newWidth;

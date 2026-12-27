@@ -164,6 +164,7 @@
                     data-testid={`segmented-dropdown-menu-${id}`}>
                     {#each options as opt}
                         <button 
+                            type="button"
                             class="menu-item" 
                             class:selected={value === opt.id}
                             onclick={() => selectOption(opt.id)}
@@ -298,8 +299,8 @@
         top: calc(100% + 8px);
         right: 0; 
         min-width: 160px;
-        background: var(--glass-bg);
-        backdrop-filter: var(--backdrop-filter);
+        background: color-mix(in srgb, var(--color-bg-secondary) 94%, transparent);
+        backdrop-filter: blur(16px);
         border: 1px solid var(--glass-border);
         border-radius: 12px;
         padding: 6px;

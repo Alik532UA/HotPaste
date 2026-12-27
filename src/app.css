@@ -20,7 +20,7 @@
 
 body {
   font-family: var(--font-family);
-  background: var(--color-bg-primary);
+  background: transparent;
   color: var(--color-text-primary);
   line-height: 1.5;
   min-height: 100vh;
@@ -109,7 +109,7 @@ html.is-tauri #app {
 }
 
 html.is-tauri:not(.is-minimal) .app-shell {
-  background: var(--color-bg-primary);
+  background: transparent;
   box-shadow: var(--shadow-lg) !important;
   border-radius: var(--radius-window) !important;
 }

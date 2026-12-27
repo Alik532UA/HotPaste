@@ -321,7 +321,7 @@
 <style>
   .context-menu {
     position: fixed;
-    z-index: 1000;
+    z-index: 4000;
     width: 230px;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);

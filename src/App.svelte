@@ -546,6 +546,7 @@
     background-color: transparent;
     color: var(--color-text-primary);
     position: relative;
+    z-index: 1;
   }
 
   .app-header {
@@ -557,7 +558,7 @@
     align-items: center;
     flex-shrink: 0;
     position: relative;
-    z-index: 100;
+    z-index: 200;
   }
 
   .header-content {
@@ -687,6 +688,11 @@
     background: var(--color-surface-2);
     color: var(--color-text-primary);
     border-color: var(--color-border);
+  }
+
+  .tab-bar-wrapper {
+    position: relative;
+    z-index: 20;
   }
 
   .app-main {
