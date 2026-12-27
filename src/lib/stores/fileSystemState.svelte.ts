@@ -360,11 +360,11 @@ async function refreshTabs(): Promise<void> {
         "fsState",
         `refreshTabs: old path not found, using safeIdx=${safeIdx}`,
       );
-      uiState.selectTab(safeIdx, tabs.length, tabs[safeIdx]?.type);
+      uiState.selectTab(safeIdx, tabs.length, tabs[safeIdx]?.type, false, true);
     }
   } else {
     logService.info("fsState", `refreshTabs: no oldActivePath, selecting 0`);
-    uiState.selectTab(0, tabs.length, tabs[0]?.type);
+    uiState.selectTab(0, tabs.length, tabs[0]?.type, false, true);
   }
 }
 

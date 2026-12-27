@@ -282,20 +282,22 @@
      * зустрічало людину порожнім екраном і системним вибором теки. У Tauri
      * виклик нічого не змінює: там тека застосунку постійна.
      */
-    void restoreDirectory();
+    const restored = restoreDirectory();
 
     // Check for updates on startup
     checkForUpdates();
 
-    // Show the Tauri window only after the first painted frame so users never
-    // see the temporary WebView loading error before the UI is ready.
+    // Show the Tauri window only after restoring initial tab mode and painting
+    // the first frame so users never see a loading error or full→minimal flash.
     if (isTauri) {
-      requestAnimationFrame(() => {
+      void restored.finally(() => {
         requestAnimationFrame(() => {
-          import("@tauri-apps/api/core").then(({ invoke }) => {
-            invoke("show_main_window").catch((err) =>
-              logService.warn("app", "Failed to reveal main window", err),
-            );
+          requestAnimationFrame(() => {
+            import("@tauri-apps/api/core").then(({ invoke }) => {
+              invoke("show_main_window").catch((err) =>
+                logService.warn("app", "Failed to reveal main window", err),
+              );
+            });
           });
         });
       });

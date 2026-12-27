@@ -61,6 +61,7 @@ let cardDensity = $state<CardDensity>(
 );
 
 let activeTabIndex = $state(0);
+let hasAppliedInitialTabMode = false;
 
 /**
  * Centralized modal state container.
@@ -480,15 +481,24 @@ function selectTab(
   max: number,
   tabType?: "snippets" | "keyboard",
   isExplicitClick: boolean = false,
+  applyDefaultMode: boolean = false,
 ): void {
   logService.info(
     "ui",
-    `selectTab: index=${index}, tabType=${tabType}, currentActive=${activeTabIndex}, isExplicit=${isExplicitClick}`,
+    `selectTab: index=${index}, tabType=${tabType}, currentActive=${activeTabIndex}, isExplicit=${isExplicitClick}, applyDefaultMode=${applyDefaultMode}`,
   );
   if (index >= 0 && index < max) {
-    if (index !== activeTabIndex) {
+    const changed = index !== activeTabIndex;
+    const shouldApplyMode =
+      changed || applyDefaultMode || (!hasAppliedInitialTabMode && !!tabType);
+
+    if (changed) {
       activeTabIndex = index;
       activeSubfolderFilter = "all";
+    }
+
+    if (shouldApplyMode && tabType) {
+      hasAppliedInitialTabMode = true;
       // Use defaults from config
       if (tabType === "keyboard") {
         isMinimalMode = configState.config.defaultModeKeyboard === "minimal";
@@ -497,7 +507,7 @@ function selectTab(
       }
       logService.info(
         "ui",
-        `selectTab (switch): isMinimalMode=${isMinimalMode} (type=${tabType})`,
+        `selectTab (mode): isMinimalMode=${isMinimalMode} (type=${tabType})`,
       );
     }
   }

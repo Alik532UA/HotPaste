@@ -932,4 +932,31 @@ describe("паралельні зміни _hotpaste.json", () => {
     expect(savedRoot.tabs.main.defaultDisplayMode).toBe("icon");
     expect(savedTab.tab.assignments.KeyG.name).toBe("Chrome");
   });
+
+  it("нульова вкладка keyboard стартує у мінімальному режимі, а перемикання на snippets розгортає", async () => {
+    await open(
+      {
+        [`a_kb/${CONFIG}`]: json({ tab: { type: "keyboard" } }),
+        "b_notes/note.txt": "привіт",
+      },
+      "a_kb",
+    );
+
+    expect(uiState.activeTabIndex).toBe(0);
+    expect(uiState.isMinimalMode).toBe(true);
+
+    // Ручне розгортання пробілом не скидається під час refreshTabs
+    uiState.toggleMinimalMode();
+    expect(uiState.isMinimalMode).toBe(false);
+    await fsState.refreshTabs();
+    expect(uiState.isMinimalMode).toBe(false);
+
+    // Перехід на вкладку з нотатками відкриває повний режим
+    uiState.selectTab(1, fsState.tabs.length, fsState.tabs[1].type);
+    expect(uiState.isMinimalMode).toBe(false);
+
+    // Повернення на клавіатуру знову вмикає мінімальний режим
+    uiState.selectTab(0, fsState.tabs.length, fsState.tabs[0].type);
+    expect(uiState.isMinimalMode).toBe(true);
+  });
 });
