@@ -19,7 +19,10 @@
     DEFAULT_KEYBOARD_LAYOUT,
     MINIMAL_KEYBOARD_MARGIN_PX,
   } from "../utils/keyboardMetrics";
-  import { resolveKeyDisplayMode } from "../utils/keyboardLayout";
+  import {
+    getHotkeyLabel,
+    resolveKeyDisplayMode,
+  } from "../utils/keyboardLayout";
 
   // Keyboard layout metadata
   interface KeyInfo {
@@ -401,6 +404,26 @@
     if (index !== null) return fsState.tabs[index];
     return null;
   }
+
+  function getKeyTitle(key: KeyInfo): string | undefined {
+    if (key.isHidden) return undefined;
+    const tab = getTabForKey(key.code);
+    if (tab) {
+      return `Вкладка: ${tab.name} (${getHotkeyLabel(key.code)})`;
+    }
+    const assignment = assignments[key.code];
+    if (assignment) {
+      const displayName = assignment.customLabel || assignment.name;
+      const count = assignment.confirmCount ?? 1;
+      const confirmPart = count > 1 ? ` · ×${count}` : "";
+      const keyLabel = getHotkeyLabel(key.code);
+      return `${displayName} (${keyLabel})${confirmPart}\n${assignment.path}`;
+    }
+    if (isKeyAssignable(key.code)) {
+      return `Призначити програму (${getHotkeyLabel(key.code)})`;
+    }
+    return undefined;
+  }
 </script>
 
 {#snippet renderKey(key: KeyInfo)}
@@ -441,6 +464,7 @@
     onclick={() => clickable && !key.isHidden && handleKeyClick(key)}
     oncontextmenu={(e) => clickable && !key.isHidden && handleKeyContextMenu(e, key)}
     type="button"
+    title={getKeyTitle(key)}
     disabled={(!clickable && !assignment) || key.isHidden}
     data-testid="key-{key.code}"
   >
