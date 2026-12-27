@@ -66,6 +66,7 @@
 
   let programs = $state<ShortcutInfo[]>([]);
   let isLoading = $state(false);
+  let isConfirming = $state(false);
   let icons = $state<Record<string, string>>({});
   let loadRequestId = 0;
 
@@ -251,7 +252,9 @@
   }
 
   async function handleConfirm() {
-    if (context && selectedProg) {
+    if (!context || !selectedProg || isConfirming) return;
+    isConfirming = true;
+    try {
       let finalIcon = selectedProg.icon;
 
       if (finalIcon?.startsWith("data:")) {
@@ -276,7 +279,14 @@
         confirmCount: clampConfirmCount(selectedProg.confirmCount),
       });
       handleClose();
+    } finally {
+      isConfirming = false;
     }
+  }
+
+  async function selectAndConfirm(prog: ShortcutInfo) {
+    await prepareSelection(prog);
+    await handleConfirm();
   }
 
   function handleAddUrl() {
@@ -427,6 +437,7 @@
             class="program-item"
             class:selected={selectedProg?.path === item.path}
             onclick={() => prepareSelection(item)}
+            ondblclick={() => void selectAndConfirm(item)}
             title={item.path}
             type="button"
           >
@@ -758,6 +769,7 @@
                       class="program-item"
                       class:selected={selectedProg?.path === prog.path}
                       onclick={() => prepareSelection(prog)}
+                      ondblclick={() => void selectAndConfirm(prog)}
                       title={prog.path}
                       type="button"
                       data-testid={`program-item-${prog.name.toLowerCase().replace(/\s+/g, "-")}`}
