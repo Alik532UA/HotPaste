@@ -1124,14 +1124,21 @@ async function updateTabAssignment(
   targetTab.assignments = newAssignments;
 
   // Оновлюємо на диску ЛИШЕ одну клавішу, не затираючи паралельні зміни ззовні.
+  const removedState: { prev: ShortcutInfo | null } = { prev: null };
   try {
     await editConfigs(["__root__", targetTab.path], (configs) => {
       const applyKey = (entry: {
         assignments?: Record<string, ShortcutInfo>;
       }) => {
         const next = { ...(entry.assignments ?? {}) };
-        if (normalizedShortcut === "none") delete next[keyCode];
-        else next[keyCode] = normalizedShortcut;
+        if (normalizedShortcut === "none") {
+          if (entry === configs[targetTab.path].tab && next[keyCode]) {
+            removedState.prev = { ...next[keyCode] };
+          }
+          delete next[keyCode];
+        } else {
+          next[keyCode] = normalizedShortcut;
+        }
         entry.assignments = next;
       };
       const own = (configs[targetTab.path].tab ??= {});
@@ -1143,7 +1150,22 @@ async function updateTabAssignment(
         rootEntry.assignments = { ...own.assignments };
       }
     });
-    uiState.showToast(`Налаштування вкладки збережено`);
+    if (normalizedShortcut === "none" && removedState.prev) {
+      const restore = removedState.prev;
+      const restoreLabel = restore.customLabel || restore.name;
+      uiState.showToast(
+        `Прибрано: ${restoreLabel} (${getHotkeyLabel(keyCode)})`,
+        "success",
+        {
+          label: "Скасувати",
+          onClick: () => {
+            void updateTabAssignment(keyCode, restore);
+          },
+        },
+      );
+    } else {
+      uiState.showToast(`Налаштування вкладки збережено`);
+    }
   } catch (err) {
     report("Failed to save tab settings", err, "Налаштування не збережено!");
   }
@@ -1152,6 +1174,7 @@ async function updateTabAssignment(
 async function moveOrSwapTabAssignment(
   fromKey: string,
   toKey: string,
+  options?: { allowUndo?: boolean },
 ): Promise<void> {
   if (!fromKey || !toKey || fromKey === toKey) return;
 
@@ -1210,13 +1233,29 @@ async function moveOrSwapTabAssignment(
       }
     });
 
+    const undoAction =
+      options?.allowUndo === false
+        ? null
+        : {
+            label: "Скасувати",
+            onClick: () => {
+              void moveOrSwapTabAssignment(toKey, fromKey, {
+                allowUndo: false,
+              });
+            },
+          };
+
     if (result.outcome.kind === "swap") {
       uiState.showToast(
         `Поміняно місцями: ${result.outcome.fromName} ↔ ${result.outcome.toName}`,
+        "success",
+        undoAction,
       );
     } else if (result.outcome.kind === "move") {
       uiState.showToast(
         `Переміщено: ${result.outcome.fromName} (${getHotkeyLabel(fromKey)} → ${getHotkeyLabel(toKey)})`,
+        "success",
+        undoAction,
       );
     }
   } catch (err) {

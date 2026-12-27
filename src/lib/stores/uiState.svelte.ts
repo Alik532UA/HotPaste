@@ -14,11 +14,17 @@ type CardDensity = "expanded" | "normal" | "compact";
 /** Помилка не сміє виглядати як «готово». */
 export type ToastKind = "success" | "error";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 // --- State ---
 
 let toastMessage = $state("");
 let toastKind = $state<ToastKind>("success");
 let toastVisible = $state(false);
+let toastAction = $state<ToastAction | null>(null);
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 let flashTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -101,6 +107,9 @@ export const uiState = {
   get toastVisible() {
     return toastVisible;
   },
+  get toastAction() {
+    return toastAction;
+  },
   get scale() {
     return scale;
   },
@@ -169,6 +178,7 @@ export const uiState = {
 
   // Actions
   showToast,
+  dismissToast,
   showFlash,
   setScale,
   adjustScale,
@@ -302,19 +312,32 @@ function closeProgramPicker(): void {
   modals.programPicker = null;
 }
 
-function showToast(message: string, kind: ToastKind = "success"): void {
+function showToast(
+  message: string,
+  kind: ToastKind = "success",
+  action: ToastAction | null = null,
+): void {
   if (toastTimeout) clearTimeout(toastTimeout);
   toastMessage = message;
   toastKind = kind;
+  toastAction = action;
   toastVisible = true;
-  // Причину треба встигнути прочитати, а «скопійовано» досить побачити.
+  // Причину або кнопку «Скасувати» треба встигнути побачити/натиснути.
   toastTimeout = setTimeout(
     () => {
       toastVisible = false;
+      toastAction = null;
       toastTimeout = null;
     },
-    kind === "error" ? 4000 : 1500,
+    action ? 5000 : kind === "error" ? 4000 : 1500,
   );
+}
+
+function dismissToast(): void {
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = null;
+  toastVisible = false;
+  toastAction = null;
 }
 
 function showFlash(cardPath: string): void {

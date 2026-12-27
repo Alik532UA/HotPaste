@@ -45,6 +45,10 @@ export function getState() {
     get toastVisible() {
       return uiState.toastVisible;
     },
+    get toastAction() {
+      return uiState.toastAction;
+    },
+    dismissToast: uiState.dismissToast,
     get scale() {
       return uiState.scale;
     },

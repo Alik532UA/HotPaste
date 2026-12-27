@@ -10,11 +10,26 @@
         class="toast"
         class:visible={appState.toastVisible}
         class:error={isError}
+        class:has-action={!!appState.toastAction}
         role={isError ? "alert" : "status"}
         data-testid="toast-notification"
     >
         <span class="toast-icon" data-testid="toast-icon">{isError ? "!" : "✓"}</span>
         <span class="toast-text" data-testid="toast-text">{appState.toastMessage}</span>
+        {#if appState.toastAction}
+            <button
+                type="button"
+                class="toast-action-btn"
+                onclick={() => {
+                    const action = appState.toastAction;
+                    appState.dismissToast();
+                    action?.onClick();
+                }}
+                data-testid="toast-action-btn"
+            >
+                {appState.toastAction.label}
+            </button>
+        {/if}
     </div>
 {/if}
 
@@ -48,6 +63,27 @@
 
     .toast.error {
         --toast-accent: var(--color-danger);
+    }
+
+    .toast.has-action {
+        pointer-events: auto;
+    }
+
+    .toast-action-btn {
+        padding: 8px 18px;
+        border-radius: 10px;
+        border: 1px solid var(--color-accent-cyan);
+        background: color-mix(in srgb, var(--color-accent-cyan) 14%, transparent);
+        color: var(--color-accent-cyan);
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .toast-action-btn:hover {
+        background: var(--color-accent-cyan);
+        color: black;
     }
 
     .toast-icon {
