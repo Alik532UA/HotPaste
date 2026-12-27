@@ -50,6 +50,7 @@
   import {
     getDisplayModeLabel,
     getHotkeyLabel,
+    resolveKeyDisplayMode,
   } from "../utils/keyboardLayout";
 
   const context = $derived(uiState.activeProgramPicker);
@@ -77,6 +78,9 @@
   );
   const tabDefaultMode = $derived(context?.tab.defaultDisplayMode ?? "icon");
   const tabDefaultModeLabel = $derived(getDisplayModeLabel(tabDefaultMode));
+  const previewMode = $derived(
+    resolveKeyDisplayMode(selectedProg?.displayMode, tabDefaultMode),
+  );
 
   async function openLocalFolder() {
     try {
@@ -468,6 +472,40 @@
         <div class="inspector-top-row" data-testid="inspector-header">
           <div class="inspector-identity">
             {@render iconButton(selectedProg.icon, openDraftIconPicker)}
+            <div
+              class="key-preview-tile"
+              title="Попередній вигляд клавіші"
+              data-testid="key-live-preview"
+            >
+              <span class="key-preview-label">{keyLabel}</span>
+              {#if (selectedProg.confirmCount ?? 1) > 1}
+                <span class="key-preview-confirm">
+                  ×{clampConfirmCount(selectedProg.confirmCount)}
+                </span>
+              {/if}
+              {#if previewMode !== "none"}
+                <div
+                  class="key-preview-content"
+                  class:mode-icon={previewMode === "icon"}
+                  class:mode-text={previewMode === "text"}
+                  class:mode-both={previewMode === "both"}
+                >
+                  {#if previewMode === "icon" || previewMode === "both"}
+                    <div class="key-preview-icon">
+                      <IconRenderer
+                        icon={selectedProg.icon}
+                        size={previewMode === "icon" ? 28 : 20}
+                      />
+                    </div>
+                  {/if}
+                  {#if previewMode === "text" || previewMode === "both"}
+                    <span class="key-preview-name">
+                      {selectedProg.customLabel || selectedProg.name}
+                    </span>
+                  {/if}
+                </div>
+              {/if}
+            </div>
             <div class="draft-details">
               <label
                 for="custom-label"
@@ -1214,6 +1252,81 @@
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+
+  .key-preview-tile {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: var(--color-surface-3);
+    border: 1px solid
+      color-mix(in srgb, var(--color-accent-cyan) 40%, var(--color-border));
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 -2px 0 color-mix(in srgb, black 25%, transparent);
+  }
+
+  .key-preview-label {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    line-height: 1;
+    z-index: 2;
+  }
+
+  .key-preview-confirm {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 0.52rem;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent-violet) 85%, black);
+    color: white;
+    line-height: 1.1;
+    z-index: 3;
+  }
+
+  .key-preview-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 3px 3px;
+    gap: 2px;
+  }
+
+  .key-preview-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .key-preview-name {
+    font-size: 0.58rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    width: 100%;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.1;
+  }
+
+  .key-preview-content.mode-text .key-preview-name {
+    font-size: 0.7rem;
+    font-weight: 700;
   }
 
   .draft-details {
