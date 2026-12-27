@@ -488,6 +488,15 @@
         {/if}
       </div>
     {/if}
+    {#if assignment && (assignment.confirmCount ?? 1) > 1}
+      <span
+        class="key-confirm-badge"
+        aria-label="Потрібно {assignment.confirmCount} натискань"
+        data-testid="key-confirm-{key.code}"
+      >
+        ×{assignment.confirmCount}
+      </span>
+    {/if}
     {#if isDropSwap}
       <div class="drop-swap-badge" aria-hidden="true">
         <ArrowLeftRight class="drop-swap-icon" />
@@ -861,6 +870,24 @@
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
+  }
+
+  .key-confirm-badge {
+    position: absolute;
+    top: 6%;
+    right: 6%;
+    z-index: 4;
+    padding: 0 5%;
+    min-width: 24%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent-violet) 85%, black);
+    color: white;
+    font-size: 18cqh;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   }
 
   .key-label {

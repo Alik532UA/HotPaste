@@ -549,6 +549,15 @@
             <Keyboard size={14} />
           {/if}
         </button>
+        {#if (card.confirmCount ?? 1) > 1}
+          <span
+            class="card-confirm-badge"
+            title="Потрібно {card.confirmCount} натискань"
+            data-testid={`card-confirm-${card.id}`}
+          >
+            ×{card.confirmCount}
+          </span>
+        {/if}
       </div>
     {:else}
       <!-- Hotkey badge (absolute position for compact mode) -->
@@ -581,6 +590,15 @@
           <Keyboard size={14} />
         {/if}
       </button>
+      {#if (card.confirmCount ?? 1) > 1}
+        <span
+          class="card-confirm-badge compact"
+          title="Потрібно {card.confirmCount} натискань"
+          data-testid={`card-confirm-${card.id}`}
+        >
+          ×{card.confirmCount}
+        </span>
+      {/if}
     {/if}
 
     {#if isMissing}
@@ -955,6 +973,29 @@
     top: 3px;
     right: 4px;
     border-radius: 10px;
+  }
+
+  .card-confirm-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent-violet) 85%, black);
+    color: white;
+    font-size: 0.65rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-left: 4px;
+    pointer-events: none;
+  }
+
+  .card-confirm-badge.compact {
+    position: absolute;
+    top: 4px;
+    right: 36px;
+    margin-left: 0;
   }
 
   .action-overlay-hint {
