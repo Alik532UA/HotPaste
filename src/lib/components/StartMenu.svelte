@@ -4,6 +4,8 @@
   import {
     ArrowLeftRight,
     Rocket,
+    Search,
+    X,
   } from "@lucide/svelte";
   import { startMenuState } from "../states/StartMenuState.svelte";
   import { fsState } from "../stores/fileSystemState.svelte";
@@ -198,6 +200,87 @@
   let draggedKey = $state<string | null>(null);
   let dragOverKey = $state<string | null>(null);
   let lastDragEndAt = 0;
+  let searchOpen = $state(false);
+  let searchQuery = $state("");
+  let searchInputEl = $state<HTMLInputElement | null>(null);
+
+  const normalizedSearch = $derived(searchQuery.trim().toLowerCase());
+  const matchingKeyCodes = $derived.by(() => {
+    if (!normalizedSearch) return new Set<string>();
+    const matches = new Set<string>();
+    for (const [code, item] of Object.entries(assignments)) {
+      if (
+        (item.customLabel || "").toLowerCase().includes(normalizedSearch) ||
+        item.name.toLowerCase().includes(normalizedSearch) ||
+        item.path.toLowerCase().includes(normalizedSearch) ||
+        getHotkeyLabel(code).toLowerCase() === normalizedSearch
+      ) {
+        matches.add(code);
+      }
+    }
+    return matches;
+  });
+
+  function openKeySearch() {
+    searchOpen = true;
+    queueMicrotask(() => searchInputEl?.focus());
+  }
+
+  function closeKeySearch() {
+    searchOpen = false;
+    searchQuery = "";
+  }
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (
+      uiState.activeProgramPicker ||
+      uiState.activeContextMenu ||
+      uiState.activeSettingsTab ||
+      uiState.activeActionConfirmation ||
+      uiState.activeIconPicker
+    ) {
+      return;
+    }
+
+    const target = e.target as HTMLElement | null;
+    const isInput =
+      target &&
+      (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+        target.isContentEditable);
+
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyF") {
+      e.preventDefault();
+      e.stopPropagation();
+      openKeySearch();
+      return;
+    }
+
+    if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/") {
+      e.preventDefault();
+      e.stopPropagation();
+      openKeySearch();
+      return;
+    }
+
+    if (searchOpen && e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeKeySearch();
+    }
+  }
+
+  function handleSearchKeydown(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeKeySearch();
+    } else if (e.key === "Enter" && matchingKeyCodes.size === 1) {
+      e.preventDefault();
+      const [onlyCode] = matchingKeyCodes;
+      closeKeySearch();
+      void copyCardByHotkey(onlyCode);
+    }
+  }
 
   // Layout settings from active tab
   const layout = $derived({
@@ -610,6 +693,9 @@
   {@const isExternalTarget = !draggedKey && isKeyAssignable(key.code) && !key.isHidden && dragOverKey === key.code}
   {@const isDropMove = (isDropTarget && !assignment) || isExternalTarget}
   {@const isDropSwap = isDropTarget && !!assignment}
+  {@const hasSearch = normalizedSearch.length > 0}
+  {@const isSearchMatch = hasSearch && matchingKeyCodes.has(key.code)}
+  {@const isSearchDim = hasSearch && !matchingKeyCodes.has(key.code)}
   <button
     class="key"
     class:is-small={key.isSmall}
@@ -622,6 +708,8 @@
     class:dragging-key={isDragging}
     class:drop-move={isDropMove}
     class:drop-swap={isDropSwap}
+    class:search-match={isSearchMatch}
+    class:search-dim={isSearchDim}
     style="--key-width: {key.width || 1}; {tab?.color ? `--tab-color: ${tab.color}` : ''}"
     draggable={isDraggable}
     onmousedown={(e) => {
@@ -680,6 +768,8 @@
   </button>
 {/snippet}
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 <div
   class="start-menu-container"
   class:minimal={uiState.isMinimalMode}
@@ -688,6 +778,36 @@
   data-testid="start-menu-container"
   data-tauri-drag-region
 >
+  {#if searchOpen}
+    <div
+      class="kb-search-overlay"
+      transition:fade={{ duration: 120 }}
+      data-testid="kb-search-overlay"
+    >
+      <Search size={14} class="kb-search-icon" />
+      <input
+        bind:this={searchInputEl}
+        bind:value={searchQuery}
+        onkeydown={handleSearchKeydown}
+        placeholder="Пошук програми на клавіатурі..."
+        aria-label="Пошук програми на клавіатурі"
+        data-testid="kb-search-input"
+      />
+      {#if normalizedSearch}
+        <span class="kb-search-count" data-testid="kb-search-count">
+          {matchingKeyCodes.size}
+        </span>
+      {/if}
+      <button
+        type="button"
+        class="kb-search-close"
+        onclick={closeKeySearch}
+        aria-label="Закрити пошук"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  {/if}
     <div
     class="keyboard-body"
     class:modal-open={!!uiState.activeProgramPicker}
@@ -1045,6 +1165,81 @@
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
+  }
+
+  .key.search-match {
+    border: 2px solid var(--color-accent-cyan);
+    box-shadow: 0 0 14px
+      color-mix(in srgb, var(--color-accent-cyan) 55%, transparent);
+    transform: scale(1.04);
+    z-index: 6;
+  }
+
+  .key.search-dim {
+    opacity: 0.22;
+  }
+
+  .kb-search-overlay {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px 6px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-bg-secondary) 92%, black);
+    border: 1px solid var(--color-accent-cyan);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    min-width: 250px;
+    max-width: min(360px, 85%);
+  }
+
+  :global(.kb-search-icon) {
+    color: var(--color-accent-cyan);
+    flex-shrink: 0;
+  }
+
+  .kb-search-overlay input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    outline: none;
+  }
+
+  .kb-search-count {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-accent-cyan);
+    background: color-mix(in srgb, var(--color-accent-cyan) 15%, transparent);
+    padding: 2px 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .kb-search-close {
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .kb-search-close:hover {
+    background: var(--color-surface-3);
+    color: var(--color-text-primary);
   }
 
   .key-confirm-badge {
