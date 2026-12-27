@@ -59,76 +59,83 @@ pub(crate) const ALLOWED_URI_SCHEMES: &[&str] = &[
 pub(crate) async fn launch_program_by_path(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        use std::path::Path;
-
-        let trimmed = path.trim();
-        if trimmed.is_empty() {
-            return Err("порожній шлях".into());
-        }
-
-        // 1. AUMID застосунку зі Store. Перевіряється ПЕРШИМ: інакше Windows
-        // тлумачить префікс `www.` у такому рядку як адресу.
-        if let Some(id) = store_app_id(trimmed) {
-            return launch_via_shell_execute(&format!("shell:AppsFolder\\{}", id), None);
-        }
-
-        // 2. Наявний файл або тека — найчастіший випадок, і найдешевший для
-        // перевірки: існування питаємо у файлової системи, а не за виглядом
-        // рядка.
-        if Path::new(trimmed).exists() {
-            return launch_via_shell_execute(trimmed, None);
-        }
-
-        // 3. Шлях у лапках плюс аргументи.
-        if let Some((file, args)) = split_quoted_command(trimmed) {
-            if !Path::new(&file).exists() {
-                return Err(format!(
-                    "у лапках указано «{}», але такого файлу немає",
-                    file
-                ));
-            }
-            return launch_via_shell_execute(&file, args.as_deref());
-        }
-
-        // 4. Посилання зі схеми з переліку.
-        if let Some(scheme) = uri_scheme(trimmed) {
-            if ALLOWED_URI_SCHEMES.contains(&scheme.as_str()) {
-                return launch_via_shell_execute(trimmed, None);
-            }
-            return Err(format!(
-                "схема «{}:» не в переліку дозволених. Якщо вона потрібна — \
-                 додайте її до ALLOWED_URI_SCHEMES у src-tauri/src/launch.rs",
-                scheme
-            ));
-        }
-
-        // 5. Коротке імʼя без роздільників: `notepad`, `calc`, `control`.
-        // Такі розв'язує сам `ShellExecute` через App Paths і PATH.
-        if !trimmed.contains(' ') && !trimmed.contains('\\') && !trimmed.contains('/') {
-            if launch_via_shell_execute(trimmed, None).is_ok() {
-                return Ok(());
-            }
-            // Останній здогад — той самий рядок як AUMID.
-            return launch_via_shell_execute(&format!("shell:AppsFolder\\{}", trimmed), None);
-        }
-
-        // 6. Решта — відмова З ПОЯСНЕННЯМ.
-        //
-        // Доти саме сюди потрапляли команди з аргументами, і виконувала їх
-        // оболонка. Тиша була б гіршою за відмову: людина не дізналася б, що
-        // ярлик перестав працювати й чому.
-        Err(format!(
-            "«{}» не є ні наявним файлом, ні посиланням із дозволеної схеми. \
-             Щоб запустити програму з аргументами, візьміть шлях до неї в лапки: \
-             \"C:\\Tools\\app.exe\" --flag",
-            trimmed
-        ))
+        tokio::task::spawn_blocking(move || launch_program_by_path_sync(&path))
+            .await
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = path;
         Ok(())
     }
+}
+
+#[cfg(target_os = "windows")]
+fn launch_program_by_path_sync(path: &str) -> Result<(), String> {
+    use std::path::Path;
+
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("порожній шлях".into());
+    }
+
+    // 1. AUMID застосунку зі Store. Перевіряється ПЕРШИМ: інакше Windows
+    // тлумачить префікс `www.` у такому рядку як адресу.
+    if let Some(id) = store_app_id(trimmed) {
+        return launch_via_shell_execute(&format!("shell:AppsFolder\\{}", id), None);
+    }
+
+    // 2. Наявний файл або тека — найчастіший випадок, і найдешевший для
+    // перевірки: існування питаємо у файлової системи, а не за виглядом
+    // рядка.
+    if Path::new(trimmed).exists() {
+        return launch_via_shell_execute(trimmed, None);
+    }
+
+    // 3. Шлях у лапках плюс аргументи.
+    if let Some((file, args)) = split_quoted_command(trimmed) {
+        if !Path::new(&file).exists() {
+            return Err(format!(
+                "у лапках указано «{}», але такого файлу немає",
+                file
+            ));
+        }
+        return launch_via_shell_execute(&file, args.as_deref());
+    }
+
+    // 4. Посилання зі схеми з переліку.
+    if let Some(scheme) = uri_scheme(trimmed) {
+        if ALLOWED_URI_SCHEMES.contains(&scheme.as_str()) {
+            return launch_via_shell_execute(trimmed, None);
+        }
+        return Err(format!(
+            "схема «{}:» не в переліку дозволених. Якщо вона потрібна — \
+             додайте її до ALLOWED_URI_SCHEMES у src-tauri/src/launch.rs",
+            scheme
+        ));
+    }
+
+    // 5. Коротке імʼя без роздільників: `notepad`, `calc`, `control`.
+    // Такі розв'язує сам `ShellExecute` через App Paths і PATH.
+    if !trimmed.contains(' ') && !trimmed.contains('\\') && !trimmed.contains('/') {
+        if launch_via_shell_execute(trimmed, None).is_ok() {
+            return Ok(());
+        }
+        // Останній здогад — той самий рядок як AUMID.
+        return launch_via_shell_execute(&format!("shell:AppsFolder\\{}", trimmed), None);
+    }
+
+    // 6. Решта — відмова З ПОЯСНЕННЯМ.
+    //
+    // Доти саме сюди потрапляли команди з аргументами, і виконувала їх
+    // оболонка. Тиша була б гіршою за відмову: людина не дізналася б, що
+    // ярлик перестав працювати й чому.
+    Err(format!(
+        "«{}» не є ні наявним файлом, ні посиланням із дозволеної схеми. \
+         Щоб запустити програму з аргументами, візьміть шлях до неї в лапки: \
+         \"C:\\Tools\\app.exe\" --flag",
+        trimmed
+    ))
 }
 
 /// AUMID застосунку зі Store: `Назва_хешвидавця!Застосунок`, із префіксом

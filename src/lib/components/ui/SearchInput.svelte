@@ -34,6 +34,7 @@
   />
   {#if value}
     <button 
+      type="button"
       class="clear-action" 
       onclick={clear} 
       title={t.common.cancel}

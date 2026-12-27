@@ -12,7 +12,7 @@ type CardView = "short" | "full";
 type CardDensity = "expanded" | "normal" | "compact";
 
 /** Помилка не сміє виглядати як «готово». */
-export type ToastKind = "success" | "error";
+export type ToastKind = "success" | "error" | "info";
 
 export interface ToastAction {
   label: string;
@@ -21,11 +21,19 @@ export interface ToastAction {
 
 // --- State ---
 
+let toastId = $state(0);
 let toastMessage = $state("");
 let toastKind = $state<ToastKind>("success");
 let toastVisible = $state(false);
 let toastAction = $state<ToastAction | null>(null);
+let toastDuration = $state(2200);
+let toastPaused = $state(false);
 let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+let toastStartTime = 0;
+let toastElapsed = 0;
+let toastHolds = 0;
+let launchingKeyCode = $state<string | null>(null);
+let launchingTimer: ReturnType<typeof setTimeout> | null = null;
 let flashTimeout: ReturnType<typeof setTimeout> | null = null;
 
 const savedScale = configState.config.scale;
@@ -98,6 +106,9 @@ const modals = $state({
 // --- Getters ---
 
 export const uiState = {
+  get toastId() {
+    return toastId;
+  },
   get toastMessage() {
     return toastMessage;
   },
@@ -109,6 +120,15 @@ export const uiState = {
   },
   get toastAction() {
     return toastAction;
+  },
+  get toastDuration() {
+    return toastDuration;
+  },
+  get toastPaused() {
+    return toastPaused;
+  },
+  get launchingKeyCode() {
+    return launchingKeyCode;
   },
   get scale() {
     return scale;
@@ -178,7 +198,10 @@ export const uiState = {
 
   // Actions
   showToast,
+  pauseToast,
+  resumeToast,
   dismissToast,
+  setLaunchingKey,
   showFlash,
   setScale,
   adjustScale,
@@ -312,25 +335,61 @@ function closeProgramPicker(): void {
   modals.programPicker = null;
 }
 
+function armToastTimer(): void {
+  if (toastTimeout) clearTimeout(toastTimeout);
+  const remaining = Math.max(0, toastDuration - toastElapsed);
+  toastStartTime = Date.now();
+  toastTimeout = setTimeout(() => {
+    toastVisible = false;
+    toastAction = null;
+    toastPaused = false;
+    toastHolds = 0;
+    toastTimeout = null;
+  }, remaining);
+}
+
 function showToast(
   message: string,
   kind: ToastKind = "success",
   action: ToastAction | null = null,
+  durationMs?: number,
 ): void {
   if (toastTimeout) clearTimeout(toastTimeout);
+  toastId += 1;
   toastMessage = message;
   toastKind = kind;
   toastAction = action;
+  toastDuration =
+    durationMs ??
+    (action ? 5000 : kind === "error" ? 4500 : kind === "info" ? 2600 : 2000);
+  toastElapsed = 0;
+  toastHolds = 0;
+  toastPaused = false;
   toastVisible = true;
-  // Причину або кнопку «Скасувати» треба встигнути побачити/натиснути.
-  toastTimeout = setTimeout(
-    () => {
-      toastVisible = false;
-      toastAction = null;
-      toastTimeout = null;
-    },
-    action ? 5000 : kind === "error" ? 4000 : 1500,
+  armToastTimer();
+}
+
+/** Pause auto-dismiss on hover or focus (reference-counted, WCAG 2.2.1). */
+function pauseToast(): void {
+  if (!toastVisible) return;
+  toastHolds += 1;
+  if (toastHolds > 1 || toastTimeout === null) return;
+  clearTimeout(toastTimeout);
+  toastElapsed = Math.min(
+    toastElapsed + (Date.now() - toastStartTime),
+    toastDuration,
   );
+  toastTimeout = null;
+  toastPaused = true;
+}
+
+/** Resume auto-dismiss from the remaining time once all holds are released. */
+function resumeToast(): void {
+  if (!toastVisible) return;
+  if (toastHolds > 0) toastHolds -= 1;
+  if (toastHolds > 0 || toastTimeout !== null) return;
+  toastPaused = false;
+  armToastTimer();
 }
 
 function dismissToast(): void {
@@ -338,6 +397,23 @@ function dismissToast(): void {
   toastTimeout = null;
   toastVisible = false;
   toastAction = null;
+  toastPaused = false;
+  toastElapsed = 0;
+  toastHolds = 0;
+}
+
+function setLaunchingKey(keyCode: string | null): void {
+  if (launchingTimer) {
+    clearTimeout(launchingTimer);
+    launchingTimer = null;
+  }
+  launchingKeyCode = keyCode;
+  if (keyCode) {
+    launchingTimer = setTimeout(() => {
+      launchingKeyCode = null;
+      launchingTimer = null;
+    }, 1800);
+  }
 }
 
 function showFlash(cardPath: string): void {

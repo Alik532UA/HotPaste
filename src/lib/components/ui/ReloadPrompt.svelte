@@ -141,6 +141,7 @@
         <span class="text">Готова нова версія інтерфейсу.</span>
         <div class="buttons">
             <button
+                type="button"
                 class="apply"
                 onclick={() => updateServiceWorker(true)}
                 data-testid="btn-reload-apply"
@@ -149,6 +150,7 @@
                 Оновити
             </button>
             <button
+                type="button"
                 class="later"
                 onclick={() => needRefresh.set(false)}
                 data-testid="btn-reload-later"

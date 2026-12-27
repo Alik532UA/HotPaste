@@ -36,6 +36,9 @@ const fuse = $derived(
 export function getState() {
   return {
     // UI State
+    get toastId() {
+      return uiState.toastId;
+    },
     get toastMessage() {
       return uiState.toastMessage;
     },
@@ -48,6 +51,14 @@ export function getState() {
     get toastAction() {
       return uiState.toastAction;
     },
+    get toastDuration() {
+      return uiState.toastDuration;
+    },
+    get toastPaused() {
+      return uiState.toastPaused;
+    },
+    pauseToast: uiState.pauseToast,
+    resumeToast: uiState.resumeToast,
     dismissToast: uiState.dismissToast,
     get scale() {
       return uiState.scale;

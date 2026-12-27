@@ -41,6 +41,12 @@
   let isRecordingHotkey = $state(false);
   let activeTab = $state("appearance");
 
+  $effect(() => {
+    if (!uiState.isGlobalSettingsOpen && isRecordingHotkey) {
+      isRecordingHotkey = false;
+    }
+  });
+
   const settingsTabs = [
     { id: "appearance", label: "Вигляд", icon: Layout },
     { id: "typography", label: "Шрифти", icon: Type },
@@ -288,7 +294,7 @@
             <SegmentedToggle
               id="autostart-toggle"
               options={[
-                { id: "true", label: t.common.default || "Увімкнено" },
+                { id: "true", label: "Увімкнено" },
                 { id: "false", label: t.common.disable || "Вимкнено" },
               ]}
               value={configState.config.autostartEnabled.toString()}
@@ -322,7 +328,7 @@
             />
             
             {#if !["Win", "Alt+Space"].includes(configState.config.triggerKey)}
-              <button class="custom-hotkey-btn" onclick={() => (isRecordingHotkey = true)} data-testid="btn-custom-hotkey-display">
+              <button type="button" class="custom-hotkey-btn" onclick={() => (isRecordingHotkey = true)} data-testid="btn-custom-hotkey-display">
                 {hotkeyLabel(configState.config.triggerKey)}
               </button>
             {/if}
@@ -365,6 +371,7 @@
 
           <div class="setting-row">
             <button
+              type="button"
               class="danger-btn"
               onclick={handleClearAllData}
               disabled={isClearing}
@@ -382,6 +389,7 @@
     <div class="footer-content">
       <span class="version-tag">v{__APP_VERSION__}</span>
       <button
+        type="button"
         class="primary-btn"
         onclick={uiState.closeGlobalSettings}
         data-testid="btn-save-settings"
@@ -491,8 +499,8 @@
   }
 
   .primary-btn {
-    background: var(--color-accent);
-    color: var(--color-bg-primary);
+    background: var(--color-accent-violet, var(--color-accent));
+    color: white;
     border: none;
     padding: 12px 28px;
     border-radius: 14px;

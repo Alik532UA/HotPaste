@@ -37,8 +37,12 @@ fn inside_project(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
     let documents = app.path().document_dir().map_err(|e| e.to_string())?;
     let in_default = std::fs::canonicalize(documents.join("HotPaste"))
         .is_ok_and(|root| target.starts_with(&root));
+    let canonical_str = target.to_string_lossy();
+    let plain_target = canonical_str.strip_prefix(r"\\?\").unwrap_or(&canonical_str);
+    let in_scope =
+        app.fs_scope().is_allowed(&target) || app.fs_scope().is_allowed(plain_target);
 
-    if in_default || app.fs_scope().is_allowed(path) {
+    if in_default || in_scope {
         Ok(target)
     } else {
         Err(format!("«{}» лежить поза текою HotPaste", path))
@@ -114,7 +118,9 @@ pub(crate) async fn reveal_in_project(app: AppHandle, path: String) -> Result<()
     #[cfg(target_os = "windows")]
     {
         let target = inside_project(&app, &path)?;
-        open_path(&target.to_string_lossy())
+        let raw = target.to_string_lossy();
+        let plain = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
+        open_path(plain)
     }
     #[cfg(not(target_os = "windows"))]
     {

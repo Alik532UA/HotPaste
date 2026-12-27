@@ -11,6 +11,8 @@
     testId?: string;
   }
 
+  const fallbackId = $props.id();
+
   let { 
     label, 
     icon: Icon, 
@@ -19,10 +21,12 @@
     value = $bindable(""), 
     testId,
     class: className,
-    id = Math.random().toString(36).substring(7),
+    id,
     onkeydown: userOnKeydown,
     ...rest 
   }: Props = $props();
+
+  const inputId = $derived(id || fallbackId);
 
   function handleKeydown(e: KeyboardEvent & { currentTarget: EventTarget & HTMLInputElement }) {
     e.stopPropagation();
@@ -32,7 +36,7 @@
 
 <div class="form-field {className || ''}" data-error={!!error}>
   {#if label}
-    <label for={id}>{label}</label>
+    <label for={inputId}>{label}</label>
   {/if}
 
   <div class="input-wrapper">
@@ -43,7 +47,7 @@
     {/if}
 
     <input
-      {id}
+      id={inputId}
       bind:value={value}
       class:has-icon={!!Icon}
       data-testid={testId}

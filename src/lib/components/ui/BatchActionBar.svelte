@@ -70,6 +70,7 @@
     <div class="actions" data-testid="batch-actions">
       <div class="move-wrapper" bind:this={moveWrapperEl} data-testid="batch-move-wrapper">
         <button 
+          type="button"
           class="action-btn move" 
           onclick={() => showMoveMenu = !showMoveMenu}
           disabled={selectedCount === 0 || moveTargets.length === 0}
@@ -83,6 +84,7 @@
           <div class="move-menu" data-testid="batch-move-menu">
             {#each moveTargets as tab}
               <button 
+                type="button"
                 class="menu-item" 
                 onclick={() => handleMove(tab.path)}
                 data-testid={`batch-move-item-${tab.path}`}
@@ -96,6 +98,7 @@
       </div>
 
       <button 
+        type="button"
         class="action-btn delete" 
         onclick={deleteSelectedCards}
         disabled={selectedCount === 0}
@@ -108,6 +111,7 @@
       <div class="divider"></div>
 
       <button 
+        type="button"
         class="action-btn clear" 
         onclick={clearSelection} 
         title={t.common.cancel}

@@ -97,10 +97,14 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
       );
 
       const executeAction = async () => {
+        const displayName = assignment.customLabel || assignment.name;
         logService.info(
           "app",
-          `Executing assignment action: ${assignment.name} (${assignment.path})`,
+          `Executing assignment action: ${displayName} (${assignment.path})`,
         );
+        // Миттєвий зворотний зв'язок у ту ж мілісекунду, поки ShellExecute запускає програму
+        uiState.setLaunchingKey(code);
+        uiState.showToast(`Запускається: ${displayName}`, "info", null, 2500);
         try {
           if (assignment.type === "local") {
             await invoke("launch_start_program", { name: assignment.path });
@@ -109,11 +113,13 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
           }
         } catch (err) {
           // Вікно лишається: сховане забрало б і причину, і спробу ще раз.
+          uiState.setLaunchingKey(null);
           const reason = err instanceof Error ? err.message : String(err);
           logService.error("app", `Failed to launch: ${assignment.path}`, err);
-          uiState.showToast(`«${assignment.name}»: ${reason}`, "error");
+          uiState.showToast(`«${displayName}»: ${reason}`, "error");
           return;
         }
+        uiState.setLaunchingKey(null);
         // Hide window after successful launch (like Start Menu)
         void hideAppWindow();
       };

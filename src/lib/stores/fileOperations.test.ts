@@ -653,7 +653,11 @@ describe("запуск програми з клавіші", () => {
     await new Promise((done) => setTimeout(done, 0));
 
     expect(calls.includes("hide_window")).toBe(!fails);
-    expect(toasts.join()).toBe(fails ? "«Гра»: немає такого файлу" : "");
+    expect(toasts).toEqual(
+      fails
+        ? ["Запускається: Гра", "«Гра»: немає такого файлу"]
+        : ["Запускається: Гра"],
+    );
   });
 });
 

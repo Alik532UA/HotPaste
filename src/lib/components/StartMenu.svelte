@@ -725,6 +725,7 @@
   {@const isSearchMatch = hasSearch && matchingKeyCodes.has(key.code)}
   {@const isSearchDim = hasSearch && !matchingKeyCodes.has(key.code)}
   {@const isBroken = !!assignment && missingPaths.has(assignment.path)}
+  {@const isLaunching = uiState.launchingKeyCode === key.code}
   <button
     class="key"
     class:is-small={key.isSmall}
@@ -740,6 +741,7 @@
     class:search-match={isSearchMatch}
     class:search-dim={isSearchDim}
     class:broken-path={isBroken}
+    class:launching={isLaunching}
     style="--key-width: {key.width || 1}; {tab?.color ? `--tab-color: ${tab.color}` : ''}"
     draggable={isDraggable}
     onmousedown={(e) => {
@@ -1299,6 +1301,23 @@
 
   .key.broken-path {
     border-color: color-mix(in srgb, #f59e0b 65%, var(--color-border));
+  }
+
+  .key.launching {
+    border: 2px solid var(--color-accent-cyan);
+    box-shadow: 0 0 18px
+      color-mix(in srgb, var(--color-accent-cyan) 70%, transparent);
+    transform: scale(0.94);
+    animation: keyLaunchPulse 0.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes keyLaunchPulse {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.72;
+    }
   }
 
   .key-broken-dot {

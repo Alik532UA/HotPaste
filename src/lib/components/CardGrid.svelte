@@ -214,7 +214,7 @@
       <!-- Add button at the end of each folder group -->
       {#if !appState.searchQuery}
         <div class="card-wrapper">
-          <AddSnippetCard subfolder={group.name} />
+          <AddSnippetCard subfolder={group.name === 'Root' ? null : group.name} />
         </div>
       {/if}
     {/each}

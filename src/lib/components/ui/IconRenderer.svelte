@@ -60,6 +60,8 @@
         } else {
             iconService.getLocalIconUrl(icon).then(url => {
                 if (!cancelled) localUrl = url;
+            }).catch((err) => {
+                logService.error("icons", `Failed to resolve local icon: ${icon}`, err);
             });
         }
         return () => {
@@ -89,7 +91,14 @@
     }
   });
 
-  const isEmoji = $derived(icon && !LucideIcon && !localUrl && icon.length <= 4);
+  const isEmoji = $derived(
+    !!icon &&
+      !LucideIcon &&
+      !localUrl &&
+      (icon.length <= 4 ||
+        (icon.length <= 12 &&
+          Array.from(icon).some((ch) => (ch.codePointAt(0) ?? 0) > 127))),
+  );
   const cssSize = $derived(typeof size === 'number' ? `${size}px` : size);
 </script>
 

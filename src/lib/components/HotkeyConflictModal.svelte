@@ -51,6 +51,7 @@
           <h2 data-testid="modal-title">{t.modals.conflictTitle} {appState.getHotkeyLabel(conflict.code)}</h2>
         </div>
         <button 
+          type="button"
           class="btn-close" 
           onclick={handleClose} 
           aria-label={t.common.cancel}
@@ -68,6 +69,7 @@
         <div class="conflict-list" data-testid="conflict-list">
           {#each conflictCards as card}
             <button 
+              type="button"
               class="conflict-item" 
               onclick={() => handleSelect(card)}
               data-testid="conflict-item-{card.id}"
@@ -76,7 +78,7 @@
                 <span class="card-name" data-testid="conflict-card-name">{card.name}</span>
                 <span class="card-path" data-testid="conflict-card-path">{card.fileName}</span>
               </div>
-              <div class="action-hint" data-testid="conflict-action-hint">{t.common.default}</div>
+              <div class="action-hint" data-testid="conflict-action-hint">Вибрати</div>
             </button>
           {/each}
         </div>
