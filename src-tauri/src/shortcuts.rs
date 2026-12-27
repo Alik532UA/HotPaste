@@ -199,3 +199,55 @@ pub(crate) fn parse_shortcuts_json(stdout: Vec<u8>) -> Result<Vec<ShortcutInfo>,
     }
     Ok(shortcuts)
 }
+
+/// Повертає підмножину шляхів до локальних файлів/ярликів, яких більше немає на диску.
+/// URL, системні схеми, Store AUMID, команди в лапках та голі імена команд пропускаються.
+pub(crate) fn find_missing_paths(paths: Vec<String>) -> Vec<String> {
+    let mut missing = Vec::new();
+    for raw in paths {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.starts_with('"') {
+            continue;
+        }
+        // Check only explicit filesystem paths (Windows drive or UNC path)
+        let bytes = trimmed.as_bytes();
+        let is_drive =
+            bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/');
+        let is_unc = trimmed.starts_with(r"\\");
+        if !is_drive && !is_unc {
+            continue;
+        }
+        if !std::path::Path::new(trimmed).exists() {
+            missing.push(raw);
+        }
+    }
+    missing
+}
+
+#[tauri::command]
+pub(crate) async fn check_missing_paths(paths: Vec<String>) -> Result<Vec<String>, String> {
+    tokio::task::spawn_blocking(move || find_missing_paths(paths))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find_missing_paths;
+
+    #[test]
+    fn skips_urls_store_ids_and_reports_only_missing_fs_paths() {
+        let missing = find_missing_paths(vec![
+            "https://example.com".into(),
+            "ms-settings:display".into(),
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into(),
+            "explorer".into(),
+            r#""C:\nonexistent\tool.exe" --flag"#.into(),
+            r"Z:\__definitely_missing_hotpaste_test__\app.exe".into(),
+        ]);
+        assert_eq!(
+            missing,
+            vec![r"Z:\__definitely_missing_hotpaste_test__\app.exe".to_string()]
+        );
+    }
+}

@@ -80,11 +80,7 @@ export interface KeyboardKeyMenu {
 
 /** Те, над чим відкрито контекстне меню. */
 export type ContextMenuTarget =
-  | Card
-  | Tab
-  | AddTabMenu
-  | SubfolderMenu
-  | KeyboardKeyMenu;
+  Card | Tab | AddTabMenu | SubfolderMenu | KeyboardKeyMenu;
 
 export type TabType = "snippets" | "keyboard";
 

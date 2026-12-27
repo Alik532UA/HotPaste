@@ -35,7 +35,8 @@ use icons::{clear_icon_cache, get_shortcut_icon, get_shortcut_icons_batch, save_
 use launch::{launch_program_by_path, launch_start_program};
 use paths::{move_to_trash, open_local_shortcuts_folder, reveal_in_project};
 use shortcuts::{
-    get_local_shortcuts, get_running_processes, get_system_apps, get_system_shortcuts,
+    check_missing_paths, get_local_shortcuts, get_running_processes, get_system_apps,
+    get_system_shortcuts,
 };
 use state::{APP_HANDLE, CREATE_NO_WINDOW, HOOK_CHILD, IS_MINIMAL, WINDOW_SHOWN_ONCE};
 use window::{
@@ -151,6 +152,7 @@ pub fn run() {
             get_system_apps,
             get_shortcut_icon,
             get_shortcut_icons_batch,
+            check_missing_paths,
             clear_icon_cache,
             set_minimal_mode_tauri,
             show_main_window,

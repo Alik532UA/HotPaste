@@ -17,6 +17,7 @@
   } from "../stores/appState.svelte";
   import { hideAppWindow } from "../services/appWindow";
   import { isTauri as isTauriRuntime } from "../utils/runtime";
+  import { invoke } from "@tauri-apps/api/core";
   import IconRenderer from "./ui/IconRenderer.svelte";
   import {
     computeKeyboardLayoutMetrics,
@@ -203,6 +204,8 @@
   let searchOpen = $state(false);
   let searchQuery = $state("");
   let searchInputEl = $state<HTMLInputElement | null>(null);
+  let missingPaths = $state<Set<string>>(new Set());
+  let missingCheckGeneration = 0;
 
   const normalizedSearch = $derived(searchQuery.trim().toLowerCase());
   const matchingKeyCodes = $derived.by(() => {
@@ -411,6 +414,28 @@
       const assignments = activeTab.assignments;
       untrack(() => {
         startMenuState.setAssignments(assignments);
+        if (!isTauriRuntime()) return;
+        const paths = [
+          ...new Set(
+            Object.values(assignments)
+              .map((a) => a.path)
+              .filter((p) => typeof p === "string" && p.length > 0),
+          ),
+        ];
+        if (paths.length === 0) {
+          missingPaths = new Set();
+          return;
+        }
+        const gen = ++missingCheckGeneration;
+        void invoke<string[]>("check_missing_paths", { paths })
+          .then((list) => {
+            if (gen === missingCheckGeneration) {
+              missingPaths = new Set(list);
+            }
+          })
+          .catch(() => {
+            // Keep UI quiet if check command fails
+          });
       });
     }
   });
@@ -664,7 +689,10 @@
       const count = assignment.confirmCount ?? 1;
       const confirmPart = count > 1 ? ` · ×${count}` : "";
       const keyLabel = getHotkeyLabel(key.code);
-      return `${displayName} (${keyLabel})${confirmPart}\n${assignment.path}`;
+      const brokenPart = missingPaths.has(assignment.path)
+        ? "\n⚠ Файл не знайдено"
+        : "";
+      return `${displayName} (${keyLabel})${confirmPart}\n${assignment.path}${brokenPart}`;
     }
     if (isKeyAssignable(key.code)) {
       return `Призначити програму (${getHotkeyLabel(key.code)})`;
@@ -696,6 +724,7 @@
   {@const hasSearch = normalizedSearch.length > 0}
   {@const isSearchMatch = hasSearch && matchingKeyCodes.has(key.code)}
   {@const isSearchDim = hasSearch && !matchingKeyCodes.has(key.code)}
+  {@const isBroken = !!assignment && missingPaths.has(assignment.path)}
   <button
     class="key"
     class:is-small={key.isSmall}
@@ -710,6 +739,7 @@
     class:drop-swap={isDropSwap}
     class:search-match={isSearchMatch}
     class:search-dim={isSearchDim}
+    class:broken-path={isBroken}
     style="--key-width: {key.width || 1}; {tab?.color ? `--tab-color: ${tab.color}` : ''}"
     draggable={isDraggable}
     onmousedown={(e) => {
@@ -759,6 +789,13 @@
       >
         ×{assignment.confirmCount}
       </span>
+    {/if}
+    {#if isBroken}
+      <span
+        class="key-broken-dot"
+        aria-label="Файл не знайдено"
+        data-testid="key-broken-{key.code}"
+      ></span>
     {/if}
     {#if isDropSwap}
       <div class="drop-swap-badge" aria-hidden="true">
@@ -1258,6 +1295,25 @@
     letter-spacing: -0.02em;
     pointer-events: none;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+
+  .key.broken-path {
+    border-color: color-mix(in srgb, #f59e0b 65%, var(--color-border));
+  }
+
+  .key-broken-dot {
+    position: absolute;
+    bottom: 8%;
+    right: 8%;
+    width: 16cqh;
+    height: 16cqh;
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
+    z-index: 4;
+    pointer-events: none;
   }
 
   .key-label {
