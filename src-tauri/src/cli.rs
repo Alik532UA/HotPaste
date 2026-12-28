@@ -15,6 +15,7 @@
 //! - зарезервовані клавіші (`Digit1..0`, `Minus`, `Equal`, `Escape`, `Enter`, `Space`) захищені.
 
 use crate::launch;
+use crate::launcher::{self, LauncherEntry};
 use crate::shortcuts;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -43,11 +44,11 @@ SUBCOMMANDS
   programs [source] [query] list installed programs (source: start|running|apps|local|all; default: all)
   keys                      list assignable key codes and reserved keys as JSON
   tab-list                  list tabs with metadata as JSON
-  tab-create <name> [--type snippets|keyboard]
+  tab-create <name> [--type snippets|keyboard|launcher]
                             create a new tab folder safely
   tab-layout <tab> [--f1-f12 bool] [--f13-f24 bool] [--numpad bool] [--nav bool]
                             configure keyboard tab layout modules
-  tab-settings <tab> [--display-name S] [--icon S] [--color S] [--type snippets|keyboard]
+  tab-settings <tab> [--display-name S] [--icon S] [--color S] [--type snippets|keyboard|launcher]
                [--default-display-mode icon|text|both|none]
                [--nav-default-display-mode inherit|icon|text|both|none]
                             update tab metadata without wiping other fields
@@ -65,6 +66,30 @@ SUBCOMMANDS
   card-list <tab>           list snippet cards in a tab
   card-create <tab> <fileName> --content <text> [--display-name S] [--hotkey KEY]
                             create a new .txt/.md card (never overwrites existing files)
+  launcher-list <tab> [--with-status]
+                            list launchers in a launcher tab
+  launcher-add <tab> --id <id> --name <name> [--kind service|script]
+               [--mode dev|preview|tool] [--group G] [--exec EXE]
+               [--args-json '[...]'] [--cwd DIR] [--script-path FILE]
+               [--port N] [--url URL]
+                            add or update a launcher entry in a tab
+  launcher-import-cmd <tab> <file.cmd> [--id ID] [--name NAME] [--group G]
+                      [--port N] [--url URL]
+                            parse a .cmd/.bat script (supports REM @meta) and add it
+  launcher-import-json <tab> <launch.json>
+                            import configurations from .claude/launch.json (merges dev/preview)
+  launcher-remove <tab> <id>
+                            remove a launcher entry from a tab
+  launcher-status <tab> [id]
+                            check live running/starting/external/stopped status
+  launcher-start <tab> <id> [--alt]
+                            start a launcher in background (detached)
+  launcher-stop <tab> <id> [--kill-external]
+                            stop a running launcher (and its process tree)
+  launcher-open <tab> <id> [--alt]
+                            open launcher HTTP/HTTPS URL in default browser
+  launcher-logs <id> [--tail N]
+                            print recent stdout/stderr log lines for a launcher
   mcp                       run Model Context Protocol (MCP) server over stdio
 
 EXIT STATUS
@@ -548,6 +573,105 @@ fn api_commands_json() -> Value {
                 "displayName": "optional display name",
                 "hotkey": "optional physical key code (e.g. KeyQ)"
             }
+        },
+        {
+            "id": "launcher-list",
+            "mcpTool": "hotpaste_list_launchers",
+            "description": "List launcher entries in a launcher tab (optionally with live port/PID status).",
+            "params": {
+                "tab": "required tab folder name",
+                "withStatus": "optional boolean"
+            }
+        },
+        {
+            "id": "launcher-add",
+            "mcpTool": "hotpaste_add_launcher",
+            "description": "Add or update a structured service or script launcher in a launcher tab.",
+            "params": {
+                "tab": "required tab folder name",
+                "id": "required unique slug id",
+                "name": "required display name",
+                "kind": "service | script (default: service)",
+                "mode": "dev | preview | tool",
+                "group": "optional group label",
+                "executable": "executable for service (no shell)",
+                "args": "array of arguments",
+                "cwd": "working directory",
+                "scriptPath": "path to .cmd/.bat for kind=script",
+                "port": "optional TCP port",
+                "url": "optional http/https URL"
+            }
+        },
+        {
+            "id": "launcher-import-cmd",
+            "mcpTool": "hotpaste_import_cmd_launcher",
+            "description": "Parse a .cmd/.bat script (REM @name/@port/@url/@group/@cwd, title, cd /d, python/node) and add it.",
+            "params": {
+                "tab": "required tab folder name",
+                "path": "required path to .cmd/.bat file",
+                "id": "optional override id",
+                "name": "optional override name",
+                "group": "optional override group",
+                "port": "optional override port",
+                "url": "optional override http/https URL"
+            }
+        },
+        {
+            "id": "launcher-import-json",
+            "mcpTool": "hotpaste_import_launch_json",
+            "description": "Import launch configurations from .claude/launch.json (merges -dev/-preview pairs into one card).",
+            "params": {
+                "tab": "required tab folder name",
+                "path": "required path to launch.json"
+            }
+        },
+        {
+            "id": "launcher-remove",
+            "mcpTool": "hotpaste_remove_launcher",
+            "description": "Remove a launcher entry from a tab.",
+            "params": { "tab": "required tab folder name", "id": "required launcher id" }
+        },
+        {
+            "id": "launcher-status",
+            "mcpTool": "hotpaste_launcher_status",
+            "description": "Check live runtime status (stopped/starting/running/external/error) for launchers in a tab.",
+            "params": { "tab": "required tab folder name", "id": "optional launcher id" }
+        },
+        {
+            "id": "launcher-start",
+            "mcpTool": "hotpaste_start_launcher",
+            "description": "Start a launcher in the background (detached, tracked via PID registry and log file).",
+            "params": {
+                "tab": "required tab folder name",
+                "id": "required launcher id",
+                "alt": "optional boolean to start altMode (e.g. preview)"
+            }
+        },
+        {
+            "id": "launcher-stop",
+            "mcpTool": "hotpaste_stop_launcher",
+            "description": "Stop a running launcher process tree (or external port owner when killExternal=true).",
+            "params": {
+                "tab": "required tab folder name",
+                "id": "required launcher id",
+                "killExternal": "optional boolean"
+            }
+        },
+        {
+            "id": "launcher-open",
+            "mcpTool": "hotpaste_open_launcher",
+            "description": "Open a launcher's http/https URL in the default browser.",
+            "params": {
+                "tab": "required tab folder name",
+                "id": "required launcher id",
+                "alt": "optional boolean"
+            }
+        },
+        {
+            "id": "launcher-logs",
+            "mcpTool": "hotpaste_launcher_logs",
+            "description": "Read recent stdout/stderr log lines for a launcher.",
+            "params": { "id": "required launcher id", "tail": "optional max lines (default 80)" }
         }
     ])
 }
@@ -661,6 +785,9 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
     let assignments = tab
         .and_then(|t| t.get("assignments"))
         .and_then(Value::as_object);
+    let launchers = tab
+        .and_then(|t| t.get("launchers"))
+        .and_then(Value::as_array);
     let layout = tab.and_then(|t| t.get("keyboardLayout")).cloned();
     let default_display_mode = tab.and_then(|t| t.get("defaultDisplayMode")).cloned();
     let nav_default_display_mode = tab.and_then(|t| t.get("navDefaultDisplayMode")).cloned();
@@ -674,6 +801,7 @@ fn summarize_tab(path: &str, card_count: usize, cfg: &Value) -> Value {
         "color": tab.and_then(|t| t.get("color")).cloned().unwrap_or(Value::Null),
         "cardCount": card_count,
         "assignmentCount": assignments.map_or(0, |a| a.len()),
+        "launcherCount": launchers.map_or(0, |l| l.len()),
         "keyboardLayout": layout.unwrap_or(Value::Null),
         "defaultDisplayMode": default_display_mode.unwrap_or(Value::Null),
         "navDefaultDisplayMode": nav_default_display_mode.unwrap_or(Value::Null)
@@ -750,8 +878,10 @@ fn create_tab(root: &Path, name: &str, tab_type: &str) -> Result<Value, String> 
     if name == "__root__" {
         return Err("cannot create __root__ tab".into());
     }
-    if !matches!(tab_type, "snippets" | "keyboard") {
-        return Err(format!("invalid tab type '{tab_type}' (expected snippets or keyboard)"));
+    if !matches!(tab_type, "snippets" | "keyboard" | "launcher") {
+        return Err(format!(
+            "invalid tab type '{tab_type}' (expected snippets, keyboard, or launcher)"
+        ));
     }
     let dir = tab_dir(root, name);
     if dir.exists() {
@@ -772,6 +902,10 @@ fn create_tab(root: &Path, name: &str, tab_type: &str) -> Result<Value, String> 
                     "navigation_pane": false
                 })
             });
+    } else if tab_type == "launcher" {
+        ensure_tab_obj(&mut cfg)
+            .entry("launchers".to_string())
+            .or_insert_with(|| json!([]));
     }
     write_config_atomic(root, name, &cfg)?;
     sync_root_tab_entry(root, name, &cfg)?;
@@ -873,7 +1007,7 @@ fn set_tab_settings(
         return Err(format!("tab '{tab_name}' does not exist"));
     }
     if let Some(t) = tab_type {
-        if !matches!(t, "snippets" | "keyboard") {
+        if !matches!(t, "snippets" | "keyboard" | "launcher") {
             return Err(format!("invalid tab type '{t}'"));
         }
     }
@@ -1166,6 +1300,224 @@ fn create_card(
 }
 
 // ============================================================================
+// Launcher CRUD & runtime operations (shared by CLI and MCP)
+// ============================================================================
+
+fn read_tab_launchers(root: &Path, tab_name: &str) -> Result<(Value, Vec<LauncherEntry>), String> {
+    validate_tab_name(tab_name)?;
+    let dir = tab_dir(root, tab_name);
+    if !dir.is_dir() {
+        return Err(format!("tab '{tab_name}' does not exist"));
+    }
+    let cfg = read_config(root, tab_name)?;
+    let raw = cfg
+        .get("tab")
+        .and_then(|t| t.get("launchers"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let entries: Vec<LauncherEntry> =
+        serde_json::from_value(raw).map_err(|e| format!("invalid launchers list: {e}"))?;
+    Ok((cfg, entries))
+}
+
+fn save_tab_launchers(
+    root: &Path,
+    tab_name: &str,
+    mut cfg: Value,
+    entries: &[LauncherEntry],
+) -> Result<(), String> {
+    let tab_obj = ensure_tab_obj(&mut cfg);
+    tab_obj
+        .entry("type".to_string())
+        .or_insert_with(|| json!("launcher"));
+    tab_obj.insert("launchers".into(), serde_json::to_value(entries).map_err(|e| e.to_string())?);
+    write_config_atomic(root, tab_name, &cfg)?;
+    sync_root_tab_entry(root, tab_name, &cfg)
+}
+
+fn list_launchers(root: &Path, tab_name: &str, with_status: bool) -> Result<Value, String> {
+    let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
+    let statuses = if with_status {
+        Some(launcher::get_statuses(&entries))
+    } else {
+        None
+    };
+    Ok(json!({
+        "tab": tab_name,
+        "count": entries.len(),
+        "launchers": entries,
+        "statuses": statuses
+    }))
+}
+
+fn upsert_launcher(root: &Path, tab_name: &str, entry: LauncherEntry) -> Result<Value, String> {
+    if entry.id.trim().is_empty() {
+        return Err("launcher id cannot be empty".into());
+    }
+    if entry.name.trim().is_empty() {
+        return Err("launcher name cannot be empty".into());
+    }
+    if !matches!(entry.kind.as_str(), "service" | "script") {
+        return Err(format!("invalid launcher kind '{}' (expected service or script)", entry.kind));
+    }
+    if let Some(ref u) = entry.url {
+        launcher::validate_http_url(u)?;
+    }
+
+    let (cfg, mut entries) = read_tab_launchers(root, tab_name)?;
+    let updated = if let Some(existing) = entries.iter_mut().find(|e| e.id == entry.id) {
+        *existing = entry.clone();
+        true
+    } else {
+        entries.push(entry.clone());
+        false
+    };
+    save_tab_launchers(root, tab_name, cfg, &entries)?;
+    Ok(json!({
+        "ok": true,
+        "tab": tab_name,
+        "updated": updated,
+        "launcher": entry
+    }))
+}
+
+fn import_cmd_launcher(
+    root: &Path,
+    tab_name: &str,
+    path: &str,
+    id_override: Option<&str>,
+    name_override: Option<&str>,
+    group_override: Option<&str>,
+    port_override: Option<u16>,
+    url_override: Option<&str>,
+) -> Result<Value, String> {
+    let mut entry = launcher::parse_cmd_script(Path::new(path))?;
+    if let Some(id) = id_override.filter(|s| !s.trim().is_empty()) {
+        entry.id = launcher::slug_id(id);
+    }
+    if let Some(n) = name_override.filter(|s| !s.trim().is_empty()) {
+        entry.name = n.to_string();
+    }
+    if let Some(g) = group_override.filter(|s| !s.trim().is_empty()) {
+        entry.group = Some(g.to_string());
+    }
+    if let Some(p) = port_override {
+        entry.port = Some(p);
+        if entry.url.is_none() && url_override.is_none() {
+            entry.url = Some(format!("http://localhost:{p}"));
+        }
+    }
+    if let Some(u) = url_override.filter(|s| !s.trim().is_empty()) {
+        entry.url = Some(launcher::validate_http_url(u)?);
+    }
+    upsert_launcher(root, tab_name, entry)
+}
+
+fn import_launch_json_to_tab(root: &Path, tab_name: &str, path: &str) -> Result<Value, String> {
+    let imported = launcher::import_launch_json(Path::new(path))?;
+    let (cfg, mut entries) = read_tab_launchers(root, tab_name)?;
+    let mut added = 0usize;
+    let mut updated = 0usize;
+    for item in &imported {
+        if let Some(existing) = entries.iter_mut().find(|e| e.id == item.id) {
+            *existing = item.clone();
+            updated += 1;
+        } else {
+            entries.push(item.clone());
+            added += 1;
+        }
+    }
+    save_tab_launchers(root, tab_name, cfg, &entries)?;
+    Ok(json!({
+        "ok": true,
+        "tab": tab_name,
+        "added": added,
+        "updated": updated,
+        "total": entries.len()
+    }))
+}
+
+fn remove_launcher(root: &Path, tab_name: &str, id: &str) -> Result<Value, String> {
+    let (cfg, mut entries) = read_tab_launchers(root, tab_name)?;
+    let before = entries.len();
+    entries.retain(|e| e.id != id);
+    let removed = entries.len() < before;
+    if removed {
+        save_tab_launchers(root, tab_name, cfg, &entries)?;
+    }
+    Ok(json!({ "ok": true, "tab": tab_name, "id": id, "removed": removed }))
+}
+
+fn launcher_status(root: &Path, tab_name: &str, id: Option<&str>) -> Result<Value, String> {
+    let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
+    if let Some(target_id) = id {
+        let entry = entries
+            .iter()
+            .find(|e| e.id == target_id)
+            .ok_or_else(|| format!("launcher '{target_id}' not found in '{tab_name}'"))?;
+        return Ok(json!({
+            "tab": tab_name,
+            "status": launcher::get_status(entry)
+        }));
+    }
+    Ok(json!({
+        "tab": tab_name,
+        "statuses": launcher::get_statuses(&entries)
+    }))
+}
+
+fn start_launcher_cli(root: &Path, tab_name: &str, id: &str, use_alt: bool) -> Result<Value, String> {
+    let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
+    let entry = entries
+        .iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| format!("launcher '{id}' not found in '{tab_name}'"))?;
+    let status = launcher::start_entry(entry, use_alt, true)?;
+    Ok(json!({ "ok": true, "tab": tab_name, "status": status }))
+}
+
+fn stop_launcher_cli(
+    root: &Path,
+    tab_name: &str,
+    id: &str,
+    kill_external: bool,
+) -> Result<Value, String> {
+    let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
+    let entry = entries.iter().find(|e| e.id == id);
+    let port = entry.and_then(|e| {
+        e.port
+            .filter(|p| launcher::is_port_listening(*p))
+            .or_else(|| e.alt_mode.as_ref().and_then(|a| a.port))
+            .or(e.port)
+    });
+    let status = launcher::stop_entry(id, port, kill_external)?;
+    Ok(json!({ "ok": true, "tab": tab_name, "status": status }))
+}
+
+fn open_launcher_cli(root: &Path, tab_name: &str, id: &str, use_alt: bool) -> Result<Value, String> {
+    let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
+    let entry = entries
+        .iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| format!("launcher '{id}' not found in '{tab_name}'"))?;
+    let url = launcher::effective_url(entry, use_alt)
+        .ok_or_else(|| format!("launcher '{id}' has no URL or port configured"))?;
+    let valid = launcher::validate_http_url(&url)?;
+    #[cfg(target_os = "windows")]
+    launch::launch_via_shell_execute(&valid, None)?;
+    Ok(json!({ "ok": true, "tab": tab_name, "id": id, "url": valid }))
+}
+
+fn launcher_logs_cli(id: &str, tail: usize) -> Value {
+    let mut lines = launcher::get_logs(id);
+    if lines.len() > tail {
+        let start = lines.len() - tail;
+        lines = lines[start..].to_vec();
+    }
+    json!({ "id": id, "count": lines.len(), "lines": lines })
+}
+
+// ============================================================================
 // CLI flag parser & dispatcher
 // ============================================================================
 
@@ -1377,6 +1729,127 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
             )
             .map_err(CliError::Run)
         }
+        "launcher-list" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-list requires <tab>".into()))?;
+            let with_status = flag_bool(&flags, "with-status").unwrap_or(false);
+            list_launchers(root, tab, with_status).map_err(CliError::Run)
+        }
+        "launcher-add" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-add requires <tab>".into()))?;
+            let id = flag_str(&flags, "id")
+                .ok_or_else(|| CliError::Usage("launcher-add requires --id <id>".into()))?;
+            let name = flag_str(&flags, "name")
+                .ok_or_else(|| CliError::Usage("launcher-add requires --name <name>".into()))?;
+            let args: Vec<String> = match flag_str(&flags, "args-json") {
+                Some(raw) => serde_json::from_str(raw)
+                    .map_err(|e| CliError::Usage(format!("invalid --args-json: {e}")))?,
+                None => Vec::new(),
+            };
+            let port = flag_str(&flags, "port").and_then(|s| s.parse::<u16>().ok());
+            let entry = LauncherEntry {
+                id: launcher::slug_id(id),
+                name: name.to_string(),
+                group: flag_str(&flags, "group").map(String::from),
+                icon: flag_str(&flags, "icon").map(String::from),
+                kind: flag_str(&flags, "kind").unwrap_or("service").to_string(),
+                mode: flag_str(&flags, "mode").map(String::from),
+                executable: flag_str(&flags, "exec").map(String::from),
+                args,
+                cwd: flag_str(&flags, "cwd").map(String::from),
+                script_path: flag_str(&flags, "script-path").map(String::from),
+                port,
+                url: flag_str(&flags, "url").map(String::from),
+                alt_mode: None,
+            };
+            upsert_launcher(root, tab, entry).map_err(CliError::Run)
+        }
+        "launcher-import-cmd" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-import-cmd requires <tab> <file.cmd>".into()))?;
+            let path = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-import-cmd requires <file.cmd>".into()))?;
+            let port = flag_str(&flags, "port").and_then(|s| s.parse::<u16>().ok());
+            import_cmd_launcher(
+                root,
+                tab,
+                path,
+                flag_str(&flags, "id"),
+                flag_str(&flags, "name"),
+                flag_str(&flags, "group"),
+                port,
+                flag_str(&flags, "url"),
+            )
+            .map_err(CliError::Run)
+        }
+        "launcher-import-json" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-import-json requires <tab> <launch.json>".into()))?;
+            let path = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-import-json requires <launch.json>".into()))?;
+            import_launch_json_to_tab(root, tab, path).map_err(CliError::Run)
+        }
+        "launcher-remove" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-remove requires <tab> <id>".into()))?;
+            let id = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-remove requires <id>".into()))?;
+            remove_launcher(root, tab, id).map_err(CliError::Run)
+        }
+        "launcher-status" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-status requires <tab>".into()))?;
+            launcher_status(root, tab, pos.get(1).map(String::as_str)).map_err(CliError::Run)
+        }
+        "launcher-start" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-start requires <tab> <id>".into()))?;
+            let id = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-start requires <id>".into()))?;
+            let alt = flag_bool(&flags, "alt").unwrap_or(false);
+            start_launcher_cli(root, tab, id, alt).map_err(CliError::Run)
+        }
+        "launcher-stop" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-stop requires <tab> <id>".into()))?;
+            let id = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-stop requires <id>".into()))?;
+            let kill_ext = flag_bool(&flags, "kill-external").unwrap_or(false);
+            stop_launcher_cli(root, tab, id, kill_ext).map_err(CliError::Run)
+        }
+        "launcher-open" => {
+            let tab = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-open requires <tab> <id>".into()))?;
+            let id = pos
+                .get(1)
+                .ok_or_else(|| CliError::Usage("launcher-open requires <id>".into()))?;
+            let alt = flag_bool(&flags, "alt").unwrap_or(false);
+            open_launcher_cli(root, tab, id, alt).map_err(CliError::Run)
+        }
+        "launcher-logs" => {
+            let id = pos
+                .first()
+                .ok_or_else(|| CliError::Usage("launcher-logs requires <id>".into()))?;
+            let tail = flag_str(&flags, "tail")
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(80);
+            Ok(launcher_logs_cli(id, tail))
+        }
         other => Err(CliError::Usage(format!(
             "unknown subcommand '{other}'. Run `hotpaste-cli help`."
         ))),
@@ -1422,12 +1895,12 @@ fn mcp_tools_list() -> Value {
         },
         {
             "name": "hotpaste_create_tab",
-            "description": "Create a new snippets or keyboard tab folder.",
+            "description": "Create a new snippets, keyboard, or launcher tab folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "name": { "type": "string" },
-                    "type": { "type": "string", "enum": ["snippets", "keyboard"], "default": "snippets" }
+                    "type": { "type": "string", "enum": ["snippets", "keyboard", "launcher"], "default": "snippets" }
                 },
                 "required": ["name"]
             }
@@ -1457,7 +1930,7 @@ fn mcp_tools_list() -> Value {
                     "displayName": { "type": ["string", "null"] },
                     "icon": { "type": ["string", "null"] },
                     "color": { "type": ["string", "null"] },
-                    "type": { "type": "string", "enum": ["snippets", "keyboard"] },
+                    "type": { "type": "string", "enum": ["snippets", "keyboard", "launcher"] },
                     "defaultDisplayMode": { "type": "string", "enum": ["icon", "text", "both", "none"] }
                 },
                 "required": ["tab"]
@@ -1547,6 +2020,145 @@ fn mcp_tools_list() -> Value {
                 },
                 "required": ["tab", "fileName", "content"]
             }
+        },
+        {
+            "name": "hotpaste_list_launchers",
+            "description": "List site/script launcher entries in a launcher tab (optionally with live status).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "withStatus": { "type": "boolean", "default": false }
+                },
+                "required": ["tab"]
+            }
+        },
+        {
+            "name": "hotpaste_add_launcher",
+            "description": "Add or update a structured service or .cmd script launcher in a launcher tab.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["service", "script"], "default": "service" },
+                    "mode": { "type": "string", "enum": ["dev", "preview", "tool"] },
+                    "group": { "type": "string" },
+                    "icon": { "type": "string" },
+                    "executable": { "type": "string" },
+                    "args": { "type": "array", "items": { "type": "string" } },
+                    "cwd": { "type": "string" },
+                    "scriptPath": { "type": "string" },
+                    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                    "url": { "type": "string" }
+                },
+                "required": ["tab", "id", "name"]
+            }
+        },
+        {
+            "name": "hotpaste_import_cmd_launcher",
+            "description": "Parse a .cmd/.bat file (supports REM @meta, title, cd /d, python/node) and add it to a launcher tab.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "path": { "type": "string" },
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "group": { "type": "string" },
+                    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                    "url": { "type": "string" }
+                },
+                "required": ["tab", "path"]
+            }
+        },
+        {
+            "name": "hotpaste_import_launch_json",
+            "description": "Import launch configurations from .claude/launch.json (merges -dev/-preview pairs).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "path": { "type": "string" }
+                },
+                "required": ["tab", "path"]
+            }
+        },
+        {
+            "name": "hotpaste_remove_launcher",
+            "description": "Remove a launcher entry by id from a launcher tab.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" }
+                },
+                "required": ["tab", "id"]
+            }
+        },
+        {
+            "name": "hotpaste_launcher_status",
+            "description": "Get live status (stopped/starting/running/external/error) for one or all launchers in a tab.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" }
+                },
+                "required": ["tab"]
+            }
+        },
+        {
+            "name": "hotpaste_start_launcher",
+            "description": "Start a launcher in the background (detached, tracked via PID registry and log file).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" },
+                    "alt": { "type": "boolean", "default": false }
+                },
+                "required": ["tab", "id"]
+            }
+        },
+        {
+            "name": "hotpaste_stop_launcher",
+            "description": "Stop a running launcher process tree (or external listener if killExternal=true).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" },
+                    "killExternal": { "type": "boolean", "default": false }
+                },
+                "required": ["tab", "id"]
+            }
+        },
+        {
+            "name": "hotpaste_open_launcher",
+            "description": "Open a launcher's http/https URL in the default browser.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tab": { "type": "string" },
+                    "id": { "type": "string" },
+                    "alt": { "type": "boolean", "default": false }
+                },
+                "required": ["tab", "id"]
+            }
+        },
+        {
+            "name": "hotpaste_launcher_logs",
+            "description": "Read recent stdout/stderr log lines for a launcher.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "tail": { "type": "integer", "minimum": 1, "maximum": 200, "default": 80 }
+                },
+                "required": ["id"]
+            }
         }
     ])
 }
@@ -1611,6 +2223,68 @@ fn call_mcp_tool(root: &Path, name: &str, args: &Value) -> Result<Value, String>
             s("displayName"),
             s("hotkey"),
         ),
+        "hotpaste_list_launchers" => {
+            list_launchers(root, req_s("tab")?, b("withStatus").unwrap_or(false))
+        }
+        "hotpaste_add_launcher" => {
+            let args_vec: Vec<String> = args
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let entry = LauncherEntry {
+                id: launcher::slug_id(req_s("id")?),
+                name: req_s("name")?.to_string(),
+                group: s("group").map(String::from),
+                icon: s("icon").map(String::from),
+                kind: s("kind").unwrap_or("service").to_string(),
+                mode: s("mode").map(String::from),
+                executable: s("executable").map(String::from),
+                args: args_vec,
+                cwd: s("cwd").map(String::from),
+                script_path: s("scriptPath").map(String::from),
+                port: args.get("port").and_then(Value::as_u64).map(|p| p as u16),
+                url: s("url").map(String::from),
+                alt_mode: None,
+            };
+            upsert_launcher(root, req_s("tab")?, entry)
+        }
+        "hotpaste_import_cmd_launcher" => import_cmd_launcher(
+            root,
+            req_s("tab")?,
+            req_s("path")?,
+            s("id"),
+            s("name"),
+            s("group"),
+            args.get("port").and_then(Value::as_u64).map(|p| p as u16),
+            s("url"),
+        ),
+        "hotpaste_import_launch_json" => {
+            import_launch_json_to_tab(root, req_s("tab")?, req_s("path")?)
+        }
+        "hotpaste_remove_launcher" => remove_launcher(root, req_s("tab")?, req_s("id")?),
+        "hotpaste_launcher_status" => launcher_status(root, req_s("tab")?, s("id")),
+        "hotpaste_start_launcher" => {
+            start_launcher_cli(root, req_s("tab")?, req_s("id")?, b("alt").unwrap_or(false))
+        }
+        "hotpaste_stop_launcher" => stop_launcher_cli(
+            root,
+            req_s("tab")?,
+            req_s("id")?,
+            b("killExternal").unwrap_or(false),
+        ),
+        "hotpaste_open_launcher" => {
+            open_launcher_cli(root, req_s("tab")?, req_s("id")?, b("alt").unwrap_or(false))
+        }
+        "hotpaste_launcher_logs" => Ok(launcher_logs_cli(
+            req_s("id")?,
+            args.get("tail").and_then(Value::as_u64).unwrap_or(80) as usize,
+        )),
         other => Err(format!("unknown MCP tool '{other}'")),
     }
 }
@@ -1904,6 +2578,74 @@ mod tests {
         assert!(after_root["tabs"]["kb"]["assignments"]["KeyB"]
             .get("displayMode")
             .is_none());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn launcher_tab_crud_and_mcp() {
+        let root = temp_root("launcher");
+        create_tab(&root, "sites", "launcher").unwrap();
+
+        let add = handle_mcp_request(
+            &root,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": "hotpaste_add_launcher",
+                    "arguments": {
+                        "tab": "sites",
+                        "id": "cv-app",
+                        "name": "CV",
+                        "group": "personal",
+                        "kind": "service",
+                        "mode": "dev",
+                        "executable": "npm",
+                        "args": ["run", "dev", "--", "--port", "5199"],
+                        "port": 5199,
+                        "url": "http://localhost:5199"
+                    }
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(add["result"]["isError"], false);
+
+        let listed = list_launchers(&root, "sites", false).unwrap();
+        assert_eq!(listed["count"], 1);
+        assert_eq!(listed["launchers"][0]["id"], "cv-app");
+
+        // Synced into __root__
+        let root_cfg = read_config(&root, "__root__").unwrap();
+        assert_eq!(root_cfg["tabs"]["sites"]["launchers"][0]["name"], "CV");
+
+        // Invalid URL scheme rejected
+        let bad = handle_mcp_request(
+            &root,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "hotpaste_add_launcher",
+                    "arguments": {
+                        "tab": "sites",
+                        "id": "evil",
+                        "name": "Evil",
+                        "url": "javascript:alert(1)"
+                    }
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(bad["result"]["isError"], true);
+
+        let rem = remove_launcher(&root, "sites", "cv-app").unwrap();
+        assert_eq!(rem["removed"], true);
+        let after = list_launchers(&root, "sites", false).unwrap();
+        assert_eq!(after["count"], 0);
 
         let _ = fs::remove_dir_all(&root);
     }

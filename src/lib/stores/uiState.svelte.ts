@@ -6,7 +6,13 @@ import { logService } from "../services/logService.svelte";
 import { configState } from "./configState.svelte";
 import { storage } from "../services/storage";
 import { TAB_CODES, isTabHotkey } from "../utils/keyboardLayout";
-import type { Card, ContextMenuTarget, ShortcutInfo, Tab } from "../types";
+import type {
+  Card,
+  ContextMenuTarget,
+  ShortcutInfo,
+  Tab,
+  TabType,
+} from "../types";
 
 type CardView = "short" | "full";
 type CardDensity = "expanded" | "normal" | "compact";
@@ -479,7 +485,7 @@ function setMinimalMode(value: boolean): void {
 function selectTab(
   index: number,
   max: number,
-  tabType?: "snippets" | "keyboard",
+  tabType?: TabType,
   isExplicitClick: boolean = false,
   applyDefaultMode: boolean = false,
 ): void {
@@ -504,6 +510,8 @@ function selectTab(
         isMinimalMode = configState.config.defaultModeKeyboard === "minimal";
       } else if (tabType === "snippets") {
         isMinimalMode = configState.config.defaultModeSnippets === "minimal";
+      } else if (tabType === "launcher") {
+        isMinimalMode = false;
       }
       logService.info(
         "ui",
@@ -516,7 +524,7 @@ function selectTab(
 function selectTabByHotkey(
   code: string,
   max: number,
-  tabType: "snippets" | "keyboard" = "snippets",
+  tabType: TabType = "snippets",
   isExplicitClick: boolean = false,
 ): boolean {
   if (!isTabHotkey(code)) return false;

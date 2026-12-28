@@ -14,7 +14,7 @@
     moveCardRelative,
     openTabInExplorer,
   } from "../stores/appState.svelte";
-  import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2, Play } from "@lucide/svelte";
+  import { LayoutGrid, Check, Folder, FolderOpen, Type, Keyboard, Rocket, Copy, Edit3, Settings, CopyPlus, ExternalLink, ChevronRight, Move, ChevronUp, ChevronLeft, ChevronDown, Trash2, Play } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { t } from "../i18n";
   import IconRenderer from "./ui/IconRenderer.svelte";
@@ -207,6 +207,12 @@
         <Keyboard size={14} />
         <span>{t.tabs.typeKeyboard || "Клавіатура"}</span>
       </button>
+      {#if addTabMenu.onAddLauncher}
+        <button class="menu-item" onclick={() => handleAction(addTabMenu.onAddLauncher!)} role="menuitem" data-testid="menu-item-add-launcher">
+          <Rocket size={14} />
+          <span>{t.tabs.typeLauncher || "Запуск сайтів"}</span>
+        </button>
+      {/if}
 
     {:else if card}
       <!-- Card Menu Items -->

@@ -14,6 +14,7 @@
   import TabBar from "./lib/components/TabBar.svelte";
   import CardGrid from "./lib/components/CardGrid.svelte";
   import StartMenu from "./lib/components/StartMenu.svelte";
+  import LauncherView from "./lib/components/LauncherView.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import EmptyState from "./lib/components/EmptyState.svelte";
   import ContextMenu from "./lib/components/ContextMenu.svelte";
@@ -500,11 +501,14 @@
     <!-- Main View Area -->
     <main
       class="app-main"
-      class:no-scroll={appState.activeTab?.type === "keyboard"}
+      class:no-scroll={appState.activeTab?.type === "keyboard" ||
+        appState.activeTab?.type === "launcher"}
     >
       <GlobalErrorFallback>
         {#if appState.activeTab?.type === "keyboard"}
           <StartMenu />
+        {:else if appState.activeTab?.type === "launcher"}
+          <LauncherView />
         {:else}
           <div class="drag-layer"></div>
           <CardGrid />

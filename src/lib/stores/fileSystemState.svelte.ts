@@ -498,6 +498,7 @@ function applyConfig(tab: Tab, config: HotPasteConfig): void {
     if (config.tab.color !== undefined) tab.color = config.tab.color || null;
     if (config.tab.type) tab.type = config.tab.type as TabType;
     if (config.tab.assignments) tab.assignments = config.tab.assignments;
+    if (config.tab.launchers) tab.launchers = config.tab.launchers;
     if (config.tab.keyboardLayout)
       tab.keyboardLayout = config.tab.keyboardLayout;
     if (config.tab.defaultDisplayMode !== undefined)
@@ -1046,6 +1047,7 @@ async function updateTabSettings(
   if ("color" in settings) patch.color = tab.color;
   if ("type" in settings) patch.type = tab.type;
   if ("assignments" in settings) patch.assignments = tab.assignments;
+  if ("launchers" in settings) patch.launchers = tab.launchers;
   if ("keyboardLayout" in settings) patch.keyboardLayout = tab.keyboardLayout;
   if ("defaultDisplayMode" in settings)
     patch.defaultDisplayMode = tab.defaultDisplayMode;

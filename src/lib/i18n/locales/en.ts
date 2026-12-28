@@ -66,6 +66,7 @@ export const en = {
     type: "Tab type",
     typeSnippets: "Snippets",
     typeKeyboard: "Keyboard",
+    typeLauncher: "Launchers",
   },
   cards: {
     settings: "Card settings",

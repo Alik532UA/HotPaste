@@ -56,6 +56,7 @@ export interface AddTabMenu {
   type: "add-tab-menu";
   onAddSnippets: () => void;
   onAddKeyboard: () => void;
+  onAddLauncher?: () => void;
 }
 
 /** Меню підпапок активної вкладки. */
@@ -82,7 +83,57 @@ export interface KeyboardKeyMenu {
 export type ContextMenuTarget =
   Card | Tab | AddTabMenu | SubfolderMenu | KeyboardKeyMenu;
 
-export type TabType = "snippets" | "keyboard";
+export type TabType = "snippets" | "keyboard" | "launcher";
+
+export type LauncherKind = "service" | "script" | "godot";
+export type LauncherMode = "dev" | "preview" | "tool";
+export type LauncherStatusState =
+  "stopped" | "starting" | "running" | "external" | "error";
+
+export interface LauncherAltMode {
+  label: string;
+  mode?: LauncherMode;
+  executable: string;
+  args?: string[];
+  cwd?: string | null;
+  port?: number | null;
+  url?: string | null;
+}
+
+export interface LauncherEntry {
+  id: string;
+  name: string;
+  group?: string | null;
+  icon?: string | null;
+  kind: LauncherKind;
+  mode?: LauncherMode | null;
+  executable?: string | null;
+  args?: string[];
+  cwd?: string | null;
+  scriptPath?: string | null;
+  port?: number | null;
+  url?: string | null;
+  altMode?: LauncherAltMode | null;
+}
+
+export interface LauncherRuntimeStatus {
+  id: string;
+  status: LauncherStatusState;
+  pid: number | null;
+  port: number | null;
+  url: string | null;
+  usingAlt: boolean;
+  managed: boolean;
+  lastError: string | null;
+  startedAt: number | null;
+  exitCode: number | null;
+  logCount: number;
+  hasBuild?: boolean | null;
+  editorRunning?: boolean | null;
+  editorPid?: number | null;
+  gameRunning?: boolean | null;
+  gamePid?: number | null;
+}
 
 export type KeyDisplayMode = "icon" | "text" | "both" | "none";
 export type AssignmentDisplayMode = "default" | KeyDisplayMode;
@@ -135,6 +186,8 @@ export interface Tab {
   defaultDisplayMode?: KeyDisplayMode;
   /** Optional separate default display mode for narrow Navigation Pane keys (Nav01-Nav30) */
   navDefaultDisplayMode?: KeyDisplayMode | null;
+  /** Site/program launcher entries (if type is launcher) */
+  launchers?: LauncherEntry[];
 }
 
 // ============================================
@@ -173,6 +226,8 @@ export interface TabConfigEntry {
   defaultDisplayMode?: KeyDisplayMode;
   /** Optional separate default display mode for narrow Navigation Pane keys (Nav01-Nav30) */
   navDefaultDisplayMode?: KeyDisplayMode | null;
+  /** Site/program launcher entries (if type is launcher) */
+  launchers?: LauncherEntry[];
 }
 
 export interface HotPasteConfig {

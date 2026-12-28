@@ -55,6 +55,32 @@ export const KeyboardLayoutSchema = z.object({
   navigation_pane: z.boolean().optional().default(false),
 });
 
+export const LauncherAltModeSchema = z.object({
+  label: z.string(),
+  mode: z.enum(["dev", "preview", "tool"]).optional(),
+  executable: z.string(),
+  args: z.array(z.string()).optional().default([]),
+  cwd: z.string().nullable().optional(),
+  port: z.number().int().min(1).max(65535).nullable().optional(),
+  url: z.string().nullable().optional(),
+});
+
+export const LauncherEntrySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  group: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  kind: z.enum(["service", "script", "godot"]).optional().default("service"),
+  mode: z.enum(["dev", "preview", "tool"]).nullable().optional(),
+  executable: z.string().nullable().optional(),
+  args: z.array(z.string()).optional().default([]),
+  cwd: z.string().nullable().optional(),
+  scriptPath: z.string().nullable().optional(),
+  port: z.number().int().min(1).max(65535).nullable().optional(),
+  url: z.string().nullable().optional(),
+  altMode: LauncherAltModeSchema.nullable().optional(),
+});
+
 /**
  * Zod schema for Tab metadata (stored in _hotpaste.json inside tab folder)
  */
@@ -62,8 +88,12 @@ export const TabConfigSchema = z.object({
   displayName: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
   color: z.string().nullable().optional(),
-  type: z.enum(["snippets", "keyboard"]).optional().default("snippets"),
+  type: z
+    .enum(["snippets", "keyboard", "launcher"])
+    .optional()
+    .default("snippets"),
   assignments: z.record(z.string(), ShortcutInfoSchema).optional(),
+  launchers: z.array(LauncherEntrySchema).optional(),
   keyboardLayout: KeyboardLayoutSchema.optional(),
   defaultDisplayMode: z.enum(["icon", "text", "both", "none"]).optional(),
   navDefaultDisplayMode: z

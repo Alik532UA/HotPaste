@@ -458,6 +458,33 @@ export const BETA_TABS: readonly BetaTab[] = [
     ],
   },
   {
+    id: "launcher",
+    title: { uk: "Запуск сайтів", en: "Site launcher" },
+    screens: ["LauncherView"],
+    checks: [
+      {
+        id: "launcher_1",
+        category: { uk: "Кнопки запуску", en: "Launch buttons" },
+        text: {
+          uk: "Відкрийте вкладку запуску сайтів у настільній версії та перевірте Play, Stop і Відкрити: зупинений запис дозволяє лише Play, а запущений — Stop і Відкрити.",
+          en: "Open a launcher tab in the desktop app and check Play, Stop, and Open: a stopped entry enables only Play, while a running one enables Stop and Open.",
+        },
+        coverage: "manual",
+        testid: "launcher-view",
+      },
+      {
+        id: "launcher_2",
+        category: { uk: "Вебверсія", en: "Web version" },
+        text: {
+          uk: "Відкрийте вкладку запуску сайтів у браузерній версії HotPaste. Жодна кнопка запуску не мусить запускати локальні процеси — показується попередження про настільну версію.",
+          en: "Open a launcher tab in the web version of HotPaste. Launch controls must NOT attempt to spawn local processes — a desktop-only notice is shown.",
+        },
+        coverage: "manual",
+        negative: true,
+      },
+    ],
+  },
+  {
     id: "hotkeys",
     title: { uk: "Гарячі клавіші", en: "Hotkeys" },
     screens: ["HotkeyPickerModal", "HotkeyConflictModal"],

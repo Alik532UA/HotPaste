@@ -11,13 +11,14 @@
     Layout,
     Type,
     Keyboard,
+    Rocket,
     Search,
     PanelsTopLeft,
     Image,
     EyeOff,
     RotateCcw,
   } from "@lucide/svelte";
-  import type { KeyDisplayMode } from "../types";
+  import type { KeyDisplayMode, TabType } from "../types";
   import BaseModal from "./ui/BaseModal.svelte";
   import Input from "./ui/Input.svelte";
   import SegmentedToggle from "./ui/SegmentedToggle.svelte";
@@ -35,7 +36,7 @@
   let path = $state("");
   let icon = $state("");
   let color = $state("");
-  let type = $state<"snippets" | "keyboard">("snippets");
+  let type = $state<TabType>("snippets");
   let keyboardLayout = $state({
     f1_f12: true,
     f13_f24: false,
@@ -162,7 +163,8 @@
         id="tab-type-toggle"
         options={[
           { id: "snippets", label: t.tabs.typeSnippets, icon: Type },
-          { id: "keyboard", label: t.tabs.typeKeyboard, icon: Keyboard }
+          { id: "keyboard", label: t.tabs.typeKeyboard, icon: Keyboard },
+          { id: "launcher", label: t.tabs.typeLauncher, icon: Rocket }
         ]}
         value={type}
         onSelect={(v) => (type = v)}

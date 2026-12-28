@@ -66,6 +66,7 @@ export const uk = {
     type: "Тип вкладки",
     typeSnippets: "Нотатки",
     typeKeyboard: "Клавіатура",
+    typeLauncher: "Запуск сайтів",
   },
   cards: {
     settings: "Налаштувати картку",

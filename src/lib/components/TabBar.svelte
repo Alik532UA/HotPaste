@@ -85,6 +85,11 @@
             uiState.openPrompt(t.tabs.add + " - " + (t.tabs.typeKeyboard || "Клавіатура"), "назва_папки", (name: string) => {
                 if (name) createNewTab(name, 'keyboard');
             });
+        },
+        onAddLauncher: () => {
+            uiState.openPrompt(t.tabs.add + " - " + (t.tabs.typeLauncher || "Запуск сайтів"), "назва_папки", (name: string) => {
+                if (name) createNewTab(name, 'launcher');
+            });
         }
     });
   }
@@ -125,7 +130,7 @@
           {#if tab.subfolders.length > 0}
             <ChevronDown size={14} class="tab-chevron" data-testid={`tab-chevron-${tab.path}`} />
           {/if}
-          <span class="tab-count" data-testid={`tab-count-${tab.path}`}>{tab.cards.length}</span>
+          <span class="tab-count" data-testid={`tab-count-${tab.path}`}>{tab.type === 'launcher' ? (tab.launchers?.length ?? 0) : tab.cards.length}</span>
         </button>
       {/each}
 
@@ -136,7 +141,7 @@
     </div>
 
     <!-- Search Bar -->
-    {#if appState.activeTab?.type !== 'keyboard'}
+    {#if appState.activeTab?.type === 'snippets'}
       <div class="search-container">
         <button 
           type="button"

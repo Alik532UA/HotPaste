@@ -25,6 +25,7 @@ mod cli;
 mod hook;
 mod icons;
 mod launch;
+mod launcher;
 mod paths;
 mod shortcuts;
 mod state;
@@ -33,6 +34,12 @@ mod window;
 use hook::{kill_hook_worker, restart_hook_worker_tauri};
 use icons::{clear_icon_cache, get_shortcut_icon, get_shortcut_icons_batch, save_icon};
 use launch::{launch_program_by_path, launch_start_program};
+use launcher::{
+    launcher_build, launcher_clear_logs, launcher_get_icons, launcher_get_logs,
+    launcher_get_statuses, launcher_import_launch_json, launcher_open_folder, launcher_open_url,
+    launcher_open_vscode, launcher_parse_cmd, launcher_parse_godot, launcher_start, launcher_stop,
+    shutdown_all as shutdown_launchers,
+};
 use paths::{move_to_trash, open_local_shortcuts_folder, reveal_in_project};
 use shortcuts::{
     check_missing_paths, get_local_shortcuts, get_running_processes, get_system_apps,
@@ -162,7 +169,20 @@ pub fn run() {
             move_to_trash,
             save_icon,
             open_local_shortcuts_folder,
-            open_devtools
+            open_devtools,
+            launcher_get_statuses,
+            launcher_get_icons,
+            launcher_build,
+            launcher_start,
+            launcher_stop,
+            launcher_open_url,
+            launcher_get_logs,
+            launcher_clear_logs,
+            launcher_parse_cmd,
+            launcher_parse_godot,
+            launcher_import_launch_json,
+            launcher_open_folder,
+            launcher_open_vscode
         ])
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -201,6 +221,7 @@ pub fn run() {
                     }
                     "quit" => {
                         kill_hook_worker();
+                        shutdown_launchers();
                         app.cleanup_before_exit();
                         #[cfg(target_os = "windows")]
                         std::process::exit(0);
@@ -268,6 +289,7 @@ pub fn run() {
                     }
                     WindowEvent::Destroyed => {
                         kill_hook_worker();
+                        shutdown_launchers();
                     }
                     WindowEvent::Resized(_) => {
                         #[cfg(target_os = "windows")]
