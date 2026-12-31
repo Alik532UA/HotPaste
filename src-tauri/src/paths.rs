@@ -38,9 +38,10 @@ fn inside_project(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
     let in_default = std::fs::canonicalize(documents.join("HotPaste"))
         .is_ok_and(|root| target.starts_with(&root));
     let canonical_str = target.to_string_lossy();
-    let plain_target = canonical_str.strip_prefix(r"\\?\").unwrap_or(&canonical_str);
-    let in_scope =
-        app.fs_scope().is_allowed(&target) || app.fs_scope().is_allowed(plain_target);
+    let plain_target = canonical_str
+        .strip_prefix(r"\\?\")
+        .unwrap_or(&canonical_str);
+    let in_scope = app.fs_scope().is_allowed(&target) || app.fs_scope().is_allowed(plain_target);
 
     if in_default || in_scope {
         Ok(target)

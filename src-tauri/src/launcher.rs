@@ -500,7 +500,9 @@ fn has_built_output(entry: &LauncherEntry) -> Option<bool> {
     }
     let cwd = entry.cwd.as_deref()?;
     let p = Path::new(cwd);
-    Some(p.join("build").join("index.html").is_file() || p.join("dist").join("index.html").is_file())
+    Some(
+        p.join("build").join("index.html").is_file() || p.join("dist").join("index.html").is_file(),
+    )
 }
 
 fn godot_runtime_id(id: &str, is_game: bool) -> String {
@@ -511,7 +513,16 @@ fn is_godot_runtime_id(id: &str) -> bool {
     id.ends_with("::editor") || id.ends_with("::game")
 }
 
-fn runtime_is_active(runtime_id: &str) -> (bool, Option<u32>, Option<u64>, Option<String>, Option<i32>, usize) {
+fn runtime_is_active(
+    runtime_id: &str,
+) -> (
+    bool,
+    Option<u32>,
+    Option<u64>,
+    Option<String>,
+    Option<i32>,
+    usize,
+) {
     if let Ok(mut map) = managed_map().lock() {
         if let Some(proc_info) = map.get_mut(runtime_id) {
             let log_count = proc_info.logs.lock().map(|b| b.len()).unwrap_or(0);
@@ -530,10 +541,9 @@ fn runtime_is_active(runtime_id: &str) -> (bool, Option<u32>, Option<u64>, Optio
                     let code = exit.code();
                     proc_info.exit_code = code;
                     if code.is_some_and(|c| c != 0) {
-                        let msg = proc_info
-                            .last_error
-                            .clone()
-                            .unwrap_or_else(|| format!("Процес завершився з кодом {}", code.unwrap()));
+                        let msg = proc_info.last_error.clone().unwrap_or_else(|| {
+                            format!("Процес завершився з кодом {}", code.unwrap())
+                        });
                         return (
                             false,
                             None,
@@ -559,7 +569,14 @@ fn runtime_is_active(runtime_id: &str) -> (bool, Option<u32>, Option<u64>, Optio
                 .and_then(|p| fs::read_to_string(p).ok())
                 .map(|t| t.lines().count().min(MAX_LOG_LINES))
                 .unwrap_or(0);
-            return (true, Some(rec.pid), Some(rec.started_at), None, None, log_count);
+            return (
+                true,
+                Some(rec.pid),
+                Some(rec.started_at),
+                None,
+                None,
+                log_count,
+            );
         }
         reg.remove(runtime_id);
         write_pid_registry(&reg);
@@ -581,7 +598,10 @@ fn get_godot_status(entry: &LauncherEntry) -> LauncherRuntimeStatus {
     let (ed_running, ed_pid, ed_started, ed_err, ed_code, ed_logs) = runtime_is_active(&ed_id);
     let (gm_running, gm_pid, gm_started, gm_err, gm_code, gm_logs) = runtime_is_active(&gm_id);
 
-    let base_err = last_errors_map().lock().ok().and_then(|m| m.get(id).cloned());
+    let base_err = last_errors_map()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(id).cloned());
     let last_error = gm_err.or(ed_err).or(base_err);
     let status = if ed_running || gm_running {
         "running"
@@ -657,10 +677,9 @@ pub fn get_status(entry: &LauncherEntry) -> LauncherRuntimeStatus {
                     proc_info.exit_code = code;
                     // Still keep error status if non-zero exit
                     if code.is_some_and(|c| c != 0) {
-                        let msg = proc_info
-                            .last_error
-                            .clone()
-                            .unwrap_or_else(|| format!("Процес завершився з кодом {}", code.unwrap()));
+                        let msg = proc_info.last_error.clone().unwrap_or_else(|| {
+                            format!("Процес завершився з кодом {}", code.unwrap())
+                        });
                         return LauncherRuntimeStatus {
                             id: id.clone(),
                             status: "error".to_string(),
@@ -779,7 +798,10 @@ pub fn get_status(entry: &LauncherEntry) -> LauncherRuntimeStatus {
         }
     }
 
-    let last_error = last_errors_map().lock().ok().and_then(|m| m.get(id).cloned());
+    let last_error = last_errors_map()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(id).cloned());
     LauncherRuntimeStatus {
         id: id.clone(),
         status: if last_error.is_some() {
@@ -809,10 +831,20 @@ pub fn get_statuses(entries: &[LauncherEntry]) -> Vec<LauncherRuntimeStatus> {
     entries.iter().map(get_status).collect()
 }
 
+#[allow(clippy::type_complexity)]
 pub fn build_command_spec(
     entry: &LauncherEntry,
     use_alt: bool,
-) -> Result<(PathBuf, Vec<String>, Option<PathBuf>, Option<u16>, Option<String>), String> {
+) -> Result<
+    (
+        PathBuf,
+        Vec<String>,
+        Option<PathBuf>,
+        Option<u16>,
+        Option<String>,
+    ),
+    String,
+> {
     if entry.kind == "godot" {
         let project_dir = godot_project_dir(entry)?;
         let exe = find_godot_executable(entry.executable.as_deref())?;
@@ -879,7 +911,13 @@ pub fn build_command_spec(
         if let Some(exe_name) = parsed.executable {
             let cwd_path = validate_optional_cwd(entry.cwd.as_deref().or(parsed.cwd.as_deref()))?;
             let (exe, args) = resolve_command(&exe_name, &parsed.args)?;
-            return Ok((exe, args, cwd_path, port.or(parsed.port), url.or(parsed.url)));
+            return Ok((
+                exe,
+                args,
+                cwd_path,
+                port.or(parsed.port),
+                url.or(parsed.url),
+            ));
         }
 
         // Фолбек лише для складного .cmd/.bat, який реально існує на диску
@@ -1356,8 +1394,8 @@ fn split_simple_args(line: &str) -> Vec<String> {
 }
 
 pub fn parse_cmd_script(path: &Path) -> Result<LauncherEntry, String> {
-    let content =
-        fs::read_to_string(path).map_err(|e| format!("Не вдалося прочитати '{}': {e}", path.display()))?;
+    let content = fs::read_to_string(path)
+        .map_err(|e| format!("Не вдалося прочитати '{}': {e}", path.display()))?;
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -1393,7 +1431,8 @@ pub(crate) fn parse_cmd_script_str(
         let lower = line.to_ascii_lowercase();
 
         // Meta comments: REM @key value  OR  :: @key value
-        let comment_body = if let Some(rest) = lower.strip_prefix("rem ").map(|_| line[4..].trim()) {
+        let comment_body = if let Some(rest) = lower.strip_prefix("rem ").map(|_| line[4..].trim())
+        {
             Some(rest)
         } else {
             line.strip_prefix("::").map(str::trim)
@@ -1543,8 +1582,8 @@ struct RawLaunchConfig {
 }
 
 pub fn import_launch_json(path: &Path) -> Result<Vec<LauncherEntry>, String> {
-    let text =
-        fs::read_to_string(path).map_err(|e| format!("Не вдалося прочитати '{}': {e}", path.display()))?;
+    let text = fs::read_to_string(path)
+        .map_err(|e| format!("Не вдалося прочитати '{}': {e}", path.display()))?;
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     // `.claude/launch.json` → workspace root is parent of `.claude`
     let workspace_root = if parent
@@ -1757,18 +1796,24 @@ fn scan_dir_for_icon(dir: &Path, depth: usize) -> Option<PathBuf> {
             5
         } else if fname == "logo.png" {
             6
-        } else if fname == "icon-192.png" || fname == "icon-180.png" || fname == "apple-touch-icon.png" {
+        } else if fname == "icon-192.png"
+            || fname == "icon-180.png"
+            || fname == "apple-touch-icon.png"
+        {
             7
         } else if fname.starts_with("favicon") && fname.ends_with(".ico") {
             8
         } else if fname == "icon.ico" || fname == "favicon.ico" {
             9
-        } else if fname.starts_with("favicon") || fname.starts_with("logo") || fname.starts_with("icon") {
+        } else if fname.starts_with("favicon")
+            || fname.starts_with("logo")
+            || fname.starts_with("icon")
+        {
             10
         } else {
             continue;
         };
-        if best.as_ref().is_none_or(|(s, _)| score < *s) {
+        if best.as_ref().map_or(true, |(s, _)| score < *s) {
             best = Some((score, path));
         }
     }
@@ -1835,7 +1880,10 @@ pub fn resolve_icons(entries: &[LauncherEntry]) -> HashMap<String, String> {
         // Explicit path to image file on disk
         if let Some(ref ic) = entry.icon {
             let trimmed = ic.trim();
-            if trimmed.starts_with("data:") || trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            if trimmed.starts_with("data:")
+                || trimmed.starts_with("http://")
+                || trimmed.starts_with("https://")
+            {
                 out.insert(entry.id.clone(), trimmed.to_string());
                 continue;
             }
@@ -1848,16 +1896,12 @@ pub fn resolve_icons(entries: &[LauncherEntry]) -> HashMap<String, String> {
             }
         }
         // Auto-discover from cwd (or script directory)
-        let dir = entry
-            .cwd
-            .as_deref()
-            .map(PathBuf::from)
-            .or_else(|| {
-                entry
-                    .script_path
-                    .as_deref()
-                    .and_then(|s| Path::new(s).parent().map(Path::to_path_buf))
-            });
+        let dir = entry.cwd.as_deref().map(PathBuf::from).or_else(|| {
+            entry
+                .script_path
+                .as_deref()
+                .and_then(|s| Path::new(s).parent().map(Path::to_path_buf))
+        });
         if let Some(ref d) = dir {
             if entry.kind == "godot" || d.join("project.godot").is_file() {
                 if let Some(found) = find_godot_icon(d) {
@@ -1882,7 +1926,12 @@ pub fn resolve_icons(entries: &[LauncherEntry]) -> HashMap<String, String> {
 // ============================================================================
 
 fn godot_project_dir(entry: &LauncherEntry) -> Result<PathBuf, String> {
-    if let Some(dir) = entry.cwd.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(dir) = entry
+        .cwd
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let p = PathBuf::from(dir);
         if p.join("project.godot").is_file() {
             return Ok(p);
@@ -1983,8 +2032,16 @@ fn scan_dir_for_godot_exe(dir: &Path) -> Option<PathBuf> {
     }
     // Prefer newest name, and for the same version prefer *_console.exe so stdout/stderr pipe to logs
     matches.sort_by(|a, b| {
-        let na = a.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
-        let nb = b.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        let na = a
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        let nb = b
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
         let ca = na.contains("_console");
         let cb = nb.contains("_console");
         let ba = na.replace("_console", "");
@@ -2026,7 +2083,10 @@ pub fn find_godot_executable(preferred: Option<&str>) -> Result<PathBuf, String>
             search_dirs.push(PathBuf::from(profile).join("Documents").join("Godot"));
         }
         if let Ok(username) = std::env::var("USERNAME") {
-            let real_profile = PathBuf::from(r"C:\Users").join(username).join("Documents").join("Godot");
+            let real_profile = PathBuf::from(r"C:\Users")
+                .join(username)
+                .join("Documents")
+                .join("Godot");
             if !search_dirs.contains(&real_profile) {
                 search_dirs.push(real_profile);
             }
@@ -2091,12 +2151,20 @@ pub fn parse_godot_project(path: &Path) -> Result<LauncherEntry, String> {
         (path.to_path_buf(), dir)
     };
     if !project_file.is_file() {
-        return Err(format!("Файл project.godot не знайдено: '{}'", project_file.display()));
+        return Err(format!(
+            "Файл project.godot не знайдено: '{}'",
+            project_file.display()
+        ));
     }
     let text = fs::read_to_string(&project_file)
         .map_err(|e| format!("Не вдалося прочитати project.godot: {e}"))?;
     let godot_exe = find_godot_executable(None).ok();
-    Ok(parse_godot_project_str(&text, &project_file, &project_dir, godot_exe))
+    Ok(parse_godot_project_str(
+        &text,
+        &project_file,
+        &project_dir,
+        godot_exe,
+    ))
 }
 
 // ============================================================================
@@ -2195,11 +2263,9 @@ pub(crate) async fn launcher_open_url(url: String) -> Result<(), String> {
     let valid = validate_http_url(&url)?;
     #[cfg(target_os = "windows")]
     {
-        return tokio::task::spawn_blocking(move || {
-            crate::launch::launch_via_shell_execute(&valid, None)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+        tokio::task::spawn_blocking(move || crate::launch::launch_via_shell_execute(&valid, None))
+            .await
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -2233,7 +2299,9 @@ pub(crate) async fn launcher_parse_godot(path: String) -> Result<LauncherEntry, 
 }
 
 #[tauri::command]
-pub(crate) async fn launcher_import_launch_json(path: String) -> Result<Vec<LauncherEntry>, String> {
+pub(crate) async fn launcher_import_launch_json(
+    path: String,
+) -> Result<Vec<LauncherEntry>, String> {
     tokio::task::spawn_blocking(move || import_launch_json(Path::new(&path)))
         .await
         .map_err(|e| e.to_string())?
@@ -2247,11 +2315,9 @@ pub(crate) async fn launcher_open_folder(path: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        return tokio::task::spawn_blocking(move || {
-            crate::launch::launch_via_shell_execute(&path, None)
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+        tokio::task::spawn_blocking(move || crate::launch::launch_via_shell_execute(&path, None))
+            .await
+            .map_err(|e| e.to_string())?
     }
     #[cfg(not(target_os = "windows"))]
     Ok(())
@@ -2264,7 +2330,8 @@ pub(crate) async fn launcher_open_vscode(path: String) -> Result<(), String> {
         return Err(format!("Папку не знайдено: '{path}'"));
     }
     tokio::task::spawn_blocking(move || {
-        let code_exe = find_in_path("code").ok_or_else(|| "VS Code ('code') не знайдено у PATH".to_string())?;
+        let code_exe = find_in_path("code")
+            .ok_or_else(|| "VS Code ('code') не знайдено у PATH".to_string())?;
         let mut cmd = Command::new(code_exe);
         cmd.arg(&path)
             .stdin(Stdio::null())
@@ -2348,7 +2415,10 @@ mod tests {
         assert_eq!(items[0].name, "Slovko");
         assert_eq!(items[0].group.as_deref(), Some("games"));
         assert_eq!(items[0].port, Some(5197));
-        assert_eq!(items[0].args, vec!["run", "dev", "--", "--port", "5197", "--strictPort"]);
+        assert_eq!(
+            items[0].args,
+            vec!["run", "dev", "--", "--port", "5197", "--strictPort"]
+        );
         let alt = items[0].alt_mode.as_ref().unwrap();
         assert_eq!(alt.label, "preview");
         assert_eq!(alt.port, Some(5188));

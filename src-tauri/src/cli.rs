@@ -273,7 +273,9 @@ fn validate_card_filename(name: &str) -> Result<String, String> {
         .chars()
         .any(|c| matches!(c, '*' | '?' | '"' | '<' | '>' | '|'))
     {
-        return Err(format!("card file name contains invalid characters: '{name}'"));
+        return Err(format!(
+            "card file name contains invalid characters: '{name}'"
+        ));
     }
     let with_ext = if trimmed.ends_with(".txt") || trimmed.ends_with(".md") {
         trimmed.to_string()
@@ -344,7 +346,14 @@ fn allowed_uri_schemes() -> &'static [&'static str] {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        &["http", "https", "mailto", "tel", "ms-settings", "ms-windows-store"]
+        &[
+            "http",
+            "https",
+            "mailto",
+            "tel",
+            "ms-settings",
+            "ms-windows-store",
+        ]
     }
 }
 
@@ -390,8 +399,8 @@ fn read_config(root: &Path, tab_path: &str) -> Result<Value, String> {
     if !file.exists() {
         return Ok(json!({ "tab": {}, "cards": {} }));
     }
-    let text = fs::read_to_string(&file)
-        .map_err(|e| format!("cannot read '{}': {e}", file.display()))?;
+    let text =
+        fs::read_to_string(&file).map_err(|e| format!("cannot read '{}': {e}", file.display()))?;
     let parsed: Value = serde_json::from_str(&text)
         .map_err(|e| format!("refusing to overwrite broken '{}': {e}", file.display()))?;
     if !parsed.is_object() {
@@ -405,8 +414,7 @@ fn read_config(root: &Path, tab_path: &str) -> Result<Value, String> {
 
 fn write_config_atomic(root: &Path, tab_path: &str, config: &Value) -> Result<(), String> {
     let dir = tab_dir(root, tab_path);
-    fs::create_dir_all(&dir)
-        .map_err(|e| format!("cannot create '{}': {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("cannot create '{}': {e}", dir.display()))?;
     let file = dir.join(CONFIG_FILENAME);
     let tmp = dir.join(format!("{CONFIG_FILENAME}.tmp"));
     let bak = dir.join(format!("{CONFIG_FILENAME}.bak"));
@@ -430,7 +438,10 @@ fn write_config_atomic(root: &Path, tab_path: &str, config: &Value) -> Result<()
             let _ = fs::copy(&bak, &file);
         }
         let _ = fs::remove_file(&tmp);
-        return Err(format!("failed to finalize config '{}': {e}", file.display()));
+        return Err(format!(
+            "failed to finalize config '{}': {e}",
+            file.display()
+        ));
     }
     Ok(())
 }
@@ -724,8 +735,8 @@ fn list_tabs(root: &Path) -> Result<Value, String> {
         }
     }
 
-    let entries = fs::read_dir(root)
-        .map_err(|e| format!("cannot read root '{}': {e}", root.display()))?;
+    let entries =
+        fs::read_dir(root).map_err(|e| format!("cannot read root '{}': {e}", root.display()))?;
     let mut dirs: Vec<String> = entries
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
@@ -930,7 +941,9 @@ fn sync_root_tab_entry(root: &Path, tab_name: &str, tab_cfg: &Value) -> Result<(
     }
     let own = tab_cfg.get("tab").cloned().unwrap_or_else(|| json!({}));
     let tabs_map = root_cfg["tabs"].as_object_mut().expect("tabs is object");
-    let entry = tabs_map.entry(tab_name.to_string()).or_insert_with(|| json!({}));
+    let entry = tabs_map
+        .entry(tab_name.to_string())
+        .or_insert_with(|| json!({}));
     if let (Some(dst), Some(src)) = (entry.as_object_mut(), own.as_object()) {
         for (k, v) in src {
             if k != "order" && k != "tabOrder" {
@@ -991,6 +1004,7 @@ fn set_tab_layout(
     Ok(json!({ "ok": true, "tab": tab_name, "keyboardLayout": saved_layout }))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn set_tab_settings(
     root: &Path,
     tab_name: &str,
@@ -1241,11 +1255,7 @@ fn list_cards(root: &Path, tab_name: &str) -> Result<Value, String> {
             "hotkey": meta.and_then(|m| m.get("hotkey")).cloned().unwrap_or(Value::Null)
         }));
     }
-    cards.sort_by(|a, b| {
-        a["fileName"]
-            .as_str()
-            .cmp(&b["fileName"].as_str())
-    });
+    cards.sort_by(|a, b| a["fileName"].as_str().cmp(&b["fileName"].as_str()));
 
     Ok(json!({ "tab": tab_name, "count": cards.len(), "cards": cards }))
 }
@@ -1330,7 +1340,10 @@ fn save_tab_launchers(
     tab_obj
         .entry("type".to_string())
         .or_insert_with(|| json!("launcher"));
-    tab_obj.insert("launchers".into(), serde_json::to_value(entries).map_err(|e| e.to_string())?);
+    tab_obj.insert(
+        "launchers".into(),
+        serde_json::to_value(entries).map_err(|e| e.to_string())?,
+    );
     write_config_atomic(root, tab_name, &cfg)?;
     sync_root_tab_entry(root, tab_name, &cfg)
 }
@@ -1358,7 +1371,10 @@ fn upsert_launcher(root: &Path, tab_name: &str, entry: LauncherEntry) -> Result<
         return Err("launcher name cannot be empty".into());
     }
     if !matches!(entry.kind.as_str(), "service" | "script") {
-        return Err(format!("invalid launcher kind '{}' (expected service or script)", entry.kind));
+        return Err(format!(
+            "invalid launcher kind '{}' (expected service or script)",
+            entry.kind
+        ));
     }
     if let Some(ref u) = entry.url {
         launcher::validate_http_url(u)?;
@@ -1381,6 +1397,7 @@ fn upsert_launcher(root: &Path, tab_name: &str, entry: LauncherEntry) -> Result<
     }))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn import_cmd_launcher(
     root: &Path,
     tab_name: &str,
@@ -1466,7 +1483,12 @@ fn launcher_status(root: &Path, tab_name: &str, id: Option<&str>) -> Result<Valu
     }))
 }
 
-fn start_launcher_cli(root: &Path, tab_name: &str, id: &str, use_alt: bool) -> Result<Value, String> {
+fn start_launcher_cli(
+    root: &Path,
+    tab_name: &str,
+    id: &str,
+    use_alt: bool,
+) -> Result<Value, String> {
     let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
     let entry = entries
         .iter()
@@ -1494,7 +1516,12 @@ fn stop_launcher_cli(
     Ok(json!({ "ok": true, "tab": tab_name, "status": status }))
 }
 
-fn open_launcher_cli(root: &Path, tab_name: &str, id: &str, use_alt: bool) -> Result<Value, String> {
+fn open_launcher_cli(
+    root: &Path,
+    tab_name: &str,
+    id: &str,
+    use_alt: bool,
+) -> Result<Value, String> {
     let (_cfg, entries) = read_tab_launchers(root, tab_name)?;
     let entry = entries
         .iter()
@@ -1576,12 +1603,14 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
                 .into_iter()
                 .filter(|c| match &filter {
                     None => true,
-                    Some(f) => c["id"].as_str().unwrap_or("").to_lowercase().contains(f)
-                        || c["description"]
-                            .as_str()
-                            .unwrap_or("")
-                            .to_lowercase()
-                            .contains(f),
+                    Some(f) => {
+                        c["id"].as_str().unwrap_or("").to_lowercase().contains(f)
+                            || c["description"]
+                                .as_str()
+                                .unwrap_or("")
+                                .to_lowercase()
+                                .contains(f)
+                    }
                 })
                 .collect();
             Ok(json!({ "commands": filtered }))
@@ -1768,9 +1797,9 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
             upsert_launcher(root, tab, entry).map_err(CliError::Run)
         }
         "launcher-import-cmd" => {
-            let tab = pos
-                .first()
-                .ok_or_else(|| CliError::Usage("launcher-import-cmd requires <tab> <file.cmd>".into()))?;
+            let tab = pos.first().ok_or_else(|| {
+                CliError::Usage("launcher-import-cmd requires <tab> <file.cmd>".into())
+            })?;
             let path = pos
                 .get(1)
                 .ok_or_else(|| CliError::Usage("launcher-import-cmd requires <file.cmd>".into()))?;
@@ -1788,12 +1817,12 @@ fn dispatch_cli(root: &Path, cmd: &str, rest: &[String]) -> Result<Value, CliErr
             .map_err(CliError::Run)
         }
         "launcher-import-json" => {
-            let tab = pos
-                .first()
-                .ok_or_else(|| CliError::Usage("launcher-import-json requires <tab> <launch.json>".into()))?;
-            let path = pos
-                .get(1)
-                .ok_or_else(|| CliError::Usage("launcher-import-json requires <launch.json>".into()))?;
+            let tab = pos.first().ok_or_else(|| {
+                CliError::Usage("launcher-import-json requires <tab> <launch.json>".into())
+            })?;
+            let path = pos.get(1).ok_or_else(|| {
+                CliError::Usage("launcher-import-json requires <launch.json>".into())
+            })?;
             import_launch_json_to_tab(root, tab, path).map_err(CliError::Run)
         }
         "launcher-remove" => {
@@ -2564,7 +2593,9 @@ mod tests {
         let cfg = read_config(&root, "kb").unwrap();
         assert_eq!(cfg["tab"]["defaultDisplayMode"], "text");
         assert_eq!(cfg["tab"]["navDefaultDisplayMode"], "icon");
-        assert!(cfg["tab"]["assignments"]["KeyA"].get("displayMode").is_none());
+        assert!(cfg["tab"]["assignments"]["KeyA"]
+            .get("displayMode")
+            .is_none());
         assert_eq!(cfg["tab"]["assignments"]["KeyB"]["displayMode"], "icon");
 
         let root_cfg = read_config(&root, "__root__").unwrap();
@@ -2573,7 +2604,9 @@ mod tests {
         let reset = reset_key_display_modes(&root, "kb").unwrap();
         assert_eq!(reset["resetCount"], 1);
         let after = read_config(&root, "kb").unwrap();
-        assert!(after["tab"]["assignments"]["KeyB"].get("displayMode").is_none());
+        assert!(after["tab"]["assignments"]["KeyB"]
+            .get("displayMode")
+            .is_none());
         let after_root = read_config(&root, "__root__").unwrap();
         assert!(after_root["tabs"]["kb"]["assignments"]["KeyB"]
             .get("displayMode")

@@ -211,8 +211,10 @@ pub(crate) fn find_missing_paths(paths: Vec<String>) -> Vec<String> {
         }
         // Check only explicit filesystem paths (Windows drive or UNC path)
         let bytes = trimmed.as_bytes();
-        let is_drive =
-            bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/');
+        let is_drive = bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && (bytes[2] == b'\\' || bytes[2] == b'/');
         let is_unc = trimmed.starts_with(r"\\");
         if !is_drive && !is_unc {
             continue;

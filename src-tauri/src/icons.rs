@@ -386,10 +386,7 @@ pub(crate) async fn save_icon(
         std::fs::create_dir_all(&icon_dir).map_err(|e| e.to_string())?;
     }
 
-    let clean_name: String = name
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect();
+    let clean_name: String = name.chars().filter(|c| c.is_alphanumeric()).collect();
     let final_name = if clean_name.is_empty() {
         let ts = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
