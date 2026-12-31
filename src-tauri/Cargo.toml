@@ -43,10 +43,10 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-shell = "2"
-window-vibrancy = "0.5"
+window-vibrancy = "0.9"
 raw-window-handle = "0.6"
 base64 = "0.22"
-md5 = "0.7"
+md5 = "0.8"
 tokio = { version = "1", features = ["full"] }
 futures = "0.3"
 windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Dwm", "Win32_UI_Shell", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
