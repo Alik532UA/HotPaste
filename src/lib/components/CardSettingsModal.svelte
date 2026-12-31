@@ -634,7 +634,7 @@
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border: none;
     box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent-violet) 25%, transparent);
   }

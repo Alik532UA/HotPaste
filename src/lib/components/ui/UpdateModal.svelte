@@ -148,7 +148,7 @@
     }
 
     .btn-primary {
-        background: #3a8fd6;
+        background: #1d6fb8;
         color: white;
         border: none;
         padding: 14px;
@@ -163,7 +163,7 @@
     }
 
     .btn-primary:hover {
-        background: #4da3ea;
+        background: #175c9b;
     }
 
     .btn-ghost {

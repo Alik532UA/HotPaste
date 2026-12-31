@@ -147,7 +147,7 @@
 
   .btn-confirm {
     background: var(--color-accent-cyan);
-    color: black;
+    color: var(--color-on-cyan);
   }
   
   .btn-confirm:hover:not(:disabled) { 

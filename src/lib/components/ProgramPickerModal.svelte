@@ -999,7 +999,7 @@
   }
   .side-tab.active {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
   }
 
   .content-area {
@@ -1177,7 +1177,7 @@
     align-items: center;
     justify-content: center;
     background: var(--color-accent-cyan);
-    color: black;
+    color: var(--color-on-cyan);
     border-radius: 50%;
   }
 
@@ -1250,7 +1250,7 @@
     bottom: -4px;
     right: -4px;
     background: var(--color-accent-cyan);
-    color: black;
+    color: var(--color-on-cyan);
     width: 20px;
     height: 20px;
     border-radius: 50%;
@@ -1485,7 +1485,7 @@
     height: 40px;
     padding: 0 22px;
     background: var(--color-accent-cyan);
-    color: black;
+    color: var(--color-on-cyan);
     border: none;
     border-radius: 10px;
     font-size: 0.9rem;
@@ -1645,7 +1645,7 @@
 
   .btn-add {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border: none;
     border-radius: 10px;
     padding: 0 20px;

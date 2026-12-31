@@ -845,13 +845,14 @@
     cursor: pointer;
     z-index: 20;
     padding: 0;
-    color: white;
+    color: var(--color-text-primary);
     transition: all 0.2s;
   }
 
   .selection-checkbox.checked {
     background: var(--color-accent-cyan);
     border-color: var(--color-accent-cyan);
+    color: var(--color-on-cyan);
   }
 
   .selection-checkbox:hover {
@@ -1396,7 +1397,7 @@
   }
   .link-option:hover {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border-color: transparent;
   }
   .btn-cancel-link {
@@ -1480,7 +1481,7 @@
   }
   .edit-btn.save {
     background: var(--color-accent-violet);
-    color: #fff;
+    color: var(--color-on-violet);
     border-color: var(--color-accent-violet);
   }
   .edit-btn.save:hover {

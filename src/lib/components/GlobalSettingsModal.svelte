@@ -290,17 +290,29 @@
           </h3>
           <p class="section-desc">{t.settings.autostartDesc}</p>
 
-          <div class="setting-row">
-            <SegmentedToggle
-              id="autostart-toggle"
-              options={[
-                { id: "true", label: "Увімкнено" },
-                { id: "false", label: t.common.disable || "Вимкнено" },
-              ]}
-              value={configState.config.autostartEnabled.toString()}
-              onSelect={(id) => configState.setAutostartEnabled(id === "true")}
+          <label class="autostart-checkbox-row" for="autostart-checkbox">
+            <input
+              id="autostart-checkbox"
+              type="checkbox"
+              data-testid="autostart-checkbox"
+              checked={configState.config.autostartEnabled}
+              onchange={async (e) => {
+                const input = e.currentTarget as HTMLInputElement;
+                const wanted = input.checked;
+                const ok = await configState.setAutostartEnabled(wanted);
+                if (!ok) {
+                  input.checked = configState.config.autostartEnabled;
+                  uiState.showToast("Не вдалося змінити налаштування автозапуску", "error");
+                }
+              }}
             />
-          </div>
+            <span class="autostart-checkbox-label">Запускати програму автоматично разом із Windows</span>
+          </label>
+          {#if import.meta.env.DEV}
+            <p class="section-desc autostart-dev-note">
+              У dev-збірці (<code>HotPaste-dev.exe</code>) автозапуск у реєстрі Windows примусово вимкнено, але вибір зберігається для prod-версії.
+            </p>
+          {/if}
         </section>
 
         <div class="divider"></div>
@@ -500,7 +512,7 @@
 
   .primary-btn {
     background: var(--color-accent-violet, var(--color-accent));
-    color: white;
+    color: var(--color-on-violet, #fff);
     border: none;
     padding: 12px 28px;
     border-radius: 14px;
@@ -543,7 +555,7 @@
 
   .custom-hotkey-btn {
     background: var(--color-bg-secondary);
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     border: 1px solid var(--color-border);
     padding: 8px 16px;
     border-radius: 10px;
@@ -677,5 +689,43 @@
     color: var(--color-text-muted);
     font-style: italic;
     margin: 0;
+  }
+
+  .autostart-checkbox-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--color-surface-1);
+    border: 1px solid var(--color-border);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .autostart-checkbox-row:hover {
+    border-color: var(--color-border-hover);
+    background: var(--color-surface-2);
+  }
+
+  .autostart-checkbox-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  .autostart-checkbox-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-text-primary);
+  }
+
+  .autostart-dev-note {
+    margin-top: 8px;
+    font-size: 0.78rem;
   }
 </style>

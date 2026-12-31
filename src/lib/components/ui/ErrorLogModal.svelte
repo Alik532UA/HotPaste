@@ -382,7 +382,7 @@
 	}
 
 	.tab-badge--error {
-		background: #ef4444;
+		background: #c62828;
 		color: #ffffff;
 	}
 
@@ -392,7 +392,7 @@
 	}
 
 	.tab-badge--info {
-		background: #3b82f6;
+		background: #1d4ed8;
 		color: #ffffff;
 	}
 
@@ -516,7 +516,7 @@
 	}
 
 	.level-pill--error {
-		background: #ef4444;
+		background: #c62828;
 		color: #ffffff;
 	}
 
@@ -526,7 +526,7 @@
 	}
 
 	.level-pill--info {
-		background: #3b82f6;
+		background: #1d4ed8;
 		color: #ffffff;
 	}
 

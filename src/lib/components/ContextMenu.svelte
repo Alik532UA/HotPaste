@@ -475,7 +475,7 @@
   }
   .nudge-btn:hover {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border-color: var(--color-accent-violet);
     transform: scale(1.1) rotate(5deg);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent-violet) 40%, transparent);

@@ -564,7 +564,7 @@
   .btn-primary {
     border: none;
     background: var(--color-accent, #3b82f6);
-    color: #fff;
+    color: var(--color-on-accent, #fff);
   }
 
   .btn-primary:hover {

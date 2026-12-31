@@ -213,7 +213,7 @@
 
   .btn-confirm {
     background: var(--color-accent-cyan);
-    color: black;
+    color: var(--color-on-cyan);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent-cyan) 30%, transparent);
   }
   .btn-confirm:hover { transform: translateY(-2px); filter: brightness(1.1); }

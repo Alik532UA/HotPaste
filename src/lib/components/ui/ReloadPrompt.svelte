@@ -205,12 +205,12 @@
     }
 
     .apply {
-        background: #3a8fd6;
+        background: #1d6fb8;
         color: #fff;
     }
 
     .apply:hover {
-        background: #4da3ea;
+        background: #175c9b;
     }
 
     .later {

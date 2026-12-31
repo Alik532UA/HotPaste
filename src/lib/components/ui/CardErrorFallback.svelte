@@ -84,7 +84,7 @@
     background: var(--color-bg-secondary);
     padding: 4px 8px;
     border-radius: 4px;
-    color: var(--color-danger);
+    color: var(--color-danger-text);
     word-break: break-all;
     max-height: 60px;
     overflow-y: auto;

@@ -8,6 +8,7 @@ import { getWinVK } from "../utils/keyboardLayout";
 import { hotkeyProblem } from "../utils/globalHotkey";
 import { invoke } from "@tauri-apps/api/core";
 import { logService } from "../services/logService.svelte";
+import { isTauri } from "../utils/runtime";
 
 const config = $state<AppConfig>(loadConfig());
 
@@ -36,9 +37,11 @@ export const configState = {
     saveConfig();
   },
 
-  async setAutostartEnabled(enabled: boolean) {
+  async setAutostartEnabled(enabled: boolean): Promise<boolean> {
+    const prev = config.autostartEnabled;
     config.autostartEnabled = enabled;
     saveConfig();
+    if (import.meta.env.DEV || !isTauri()) return true;
     try {
       const { enable, disable, isEnabled } =
         await import("@tauri-apps/plugin-autostart");
@@ -47,8 +50,12 @@ export const configState = {
       } else {
         if (await isEnabled()) await disable();
       }
+      return true;
     } catch (e) {
+      config.autostartEnabled = prev;
+      saveConfig();
       logService.error("Config", `Failed to set autostart: ${e}`);
+      return false;
     }
   },
 

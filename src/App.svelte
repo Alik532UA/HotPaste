@@ -266,10 +266,20 @@
 
       // Initial autostart sync
       if (import.meta.env.DEV) {
-        // Force disable autostart in dev version as per requirements
-        configState.setAutostartEnabled(false);
+        // Keep HotPaste-dev out of Windows startup without overwriting saved prod preference
+        void import("@tauri-apps/plugin-autostart").then(
+          async ({ disable, isEnabled }) => {
+            try {
+              if (await isEnabled()) await disable();
+            } catch {
+              /* ignore in non-registered dev env */
+            }
+          },
+        );
       } else {
-        configState.setAutostartEnabled(configState.config.autostartEnabled);
+        void configState.setAutostartEnabled(
+          configState.config.autostartEnabled,
+        );
       }
     }
 

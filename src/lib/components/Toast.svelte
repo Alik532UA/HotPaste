@@ -167,7 +167,7 @@
 
     .toast-action-btn:hover {
         background: var(--color-accent-cyan);
-        color: black;
+        color: var(--color-on-cyan);
     }
 
     .toast-close-btn {

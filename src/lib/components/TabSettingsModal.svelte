@@ -591,7 +591,7 @@
 
   .btn-primary {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border: none;
   }
 

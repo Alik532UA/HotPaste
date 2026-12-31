@@ -134,7 +134,7 @@
     width: 100%;
     padding: 14px;
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border: none;
     border-radius: 12px;
     font-weight: 600;

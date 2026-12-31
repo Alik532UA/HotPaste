@@ -15,16 +15,20 @@
   --color-bg-secondary: #2a2d35;
   --color-text-primary: #ffffff;
   --color-text-secondary: #b0b3b8;
-  --color-text-muted: #6b6f7a;
+  --color-text-muted: #9aa0ab;
 
-  --color-accent: #7b61ff;
-  --color-accent-rgb: 123, 97, 255;
-  --color-accent-hover: #6344ff;
-  --color-accent-gradient: linear-gradient(135deg, #7b61ff 0%, #6344ff 100%);
+  --color-accent: #6842ff;
+  --color-accent-rgb: 104, 66, 255;
+  --color-accent-hover: #5731f5;
+  --color-accent-gradient: linear-gradient(135deg, #6842ff 0%, #5731f5 100%);
+  --color-on-accent: #ffffff;
 
   /* Additional Accents */
-  --color-accent-cyan: #bb86fc;
+  --color-accent-cyan: #c79dff;
+  --color-on-cyan: #1a1026;
   --color-accent-violet: #dcc1ff;
+  --color-on-violet: #1b1026;
+  --color-accent-text: #c4b5fd;
 
   --color-border: rgba(255, 255, 255, 0.12);
   --color-border-hover: rgba(255, 255, 255, 0.25);
@@ -37,10 +41,11 @@
   --color-surface-2: rgba(255, 255, 255, 0.12);
   --color-surface-3: rgba(255, 255, 255, 0.18);
 
-  --color-danger: #ef4444;
+  --color-danger: #c62828;
+  --color-danger-text: #fca5a5;
   --color-success: #22c55e;
   --color-warning: #f59e0b;
-  --color-info: #3b82f6;
+  --color-info: #2563eb;
 
   /* Color Palette for Cards */
   --palette-1: #1e293b;
@@ -83,17 +88,21 @@
   --color-bg-primary: #f0f2f5;
   --color-bg-secondary: #ffffff;
   --color-text-primary: #1c1e21;
-  --color-text-secondary: #606770;
-  --color-text-muted: #8d949e;
+  --color-text-secondary: #495057;
+  --color-text-muted: #555c66;
 
-  --color-accent: #e95420;
-  --color-accent-rgb: 233, 84, 32;
-  --color-accent-hover: #c74316;
-  --color-accent-gradient: linear-gradient(135deg, #e95420 0%, #c74316 100%);
+  --color-accent: #c74316;
+  --color-accent-rgb: 199, 67, 22;
+  --color-accent-hover: #a83710;
+  --color-accent-gradient: linear-gradient(135deg, #c74316 0%, #a83710 100%);
+  --color-on-accent: #ffffff;
 
   /* Additional Accents */
-  --color-accent-cyan: #0891b2;
-  --color-accent-violet: #7c3aed;
+  --color-accent-cyan: #075985;
+  --color-on-cyan: #ffffff;
+  --color-accent-violet: #6d28d9;
+  --color-on-violet: #ffffff;
+  --color-accent-text: #c74316;
 
   --color-border: #dcdfe4;
   --color-border-hover: #bec3c9;
@@ -106,10 +115,11 @@
   --color-surface-2: #e4e6eb;
   --color-surface-3: #dadde1;
 
-  --color-danger: #dc2626;
+  --color-danger: #b91c1c;
+  --color-danger-text: #b91c1c;
   --color-success: #16a34a;
   --color-warning: #d97706;
-  --color-info: #2563eb;
+  --color-info: #1d4ed8;
 
   /* Color Palette for Cards */
   --palette-1: #cbd5e1;
@@ -167,10 +177,14 @@
     rgba(255, 255, 255, 0.2) 0%,
     rgba(255, 255, 255, 0.1) 100%
   );
+  --color-on-accent: #5e2750;
 
   /* Additional Accents */
   --color-accent-cyan: #ffce00;
+  --color-on-cyan: #1f1600;
   --color-accent-violet: #ffffff;
+  --color-on-violet: #5e2750;
+  --color-accent-text: #ffffff;
 
   --color-border: rgba(255, 255, 255, 0.3);
   --color-border-hover: rgba(255, 255, 255, 0.5);
@@ -183,10 +197,11 @@
   --color-surface-2: rgba(255, 255, 255, 0.2);
   --color-surface-3: rgba(255, 255, 255, 0.3);
 
-  --color-danger: #ff4d4d;
+  --color-danger: #c62828;
+  --color-danger-text: #ffe4e6;
   --color-success: #2ecc71;
   --color-warning: #f1c40f;
-  --color-info: #3498db;
+  --color-info: #1d4ed8;
 
   /* Color Palette for Cards */
   --palette-1: #4c1d95;
@@ -230,16 +245,20 @@
   --color-bg-secondary: #ffffff;
   --color-text-primary: #1a1c1e;
   --color-text-secondary: #4a4d50;
-  --color-text-muted: #7a7d80;
+  --color-text-muted: #4b5563;
 
-  --color-accent: #059669;
-  --color-accent-rgb: 5, 150, 105;
-  --color-accent-hover: #047857;
-  --color-accent-gradient: linear-gradient(135deg, #059669 0%, #047857 100%);
+  --color-accent: #047857;
+  --color-accent-rgb: 4, 120, 87;
+  --color-accent-hover: #065f46;
+  --color-accent-gradient: linear-gradient(135deg, #047857 0%, #065f46 100%);
+  --color-on-accent: #ffffff;
 
   /* Additional Accents */
-  --color-accent-cyan: #059669;
-  --color-accent-violet: #10b981;
+  --color-accent-cyan: #047857;
+  --color-on-cyan: #ffffff;
+  --color-accent-violet: #047857;
+  --color-on-violet: #ffffff;
+  --color-accent-text: #047857;
 
   --color-border: #c6e7d0;
   --color-border-hover: #a6d7b0;
@@ -252,9 +271,10 @@
   --color-surface-3: #c6f6d5;
 
   --color-danger: #b91c1c;
+  --color-danger-text: #b91c1c;
   --color-success: #059669;
   --color-warning: #b45309;
-  --color-info: #0891b2;
+  --color-info: #1d4ed8;
 
   /* Color Palette for Cards */
   --palette-1: #064e3b;

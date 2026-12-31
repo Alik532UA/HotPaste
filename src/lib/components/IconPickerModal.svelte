@@ -284,7 +284,7 @@
 
   .sub-tab-btn.active {
     background: var(--color-accent-violet);
-    color: white;
+    color: var(--color-on-violet);
     border-color: var(--color-accent-violet);
   }
 

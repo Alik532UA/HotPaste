@@ -424,7 +424,7 @@
         padding: 0 5px;
         border-radius: 5px;
         background: var(--color-surface-3);
-        color: var(--color-text-secondary);
+        color: var(--color-text-primary);
         font-family: var(--font-mono);
         font-size: 0.65rem;
         border: 1px solid var(--color-border);

@@ -820,7 +820,7 @@
   .tool-btn.primary {
     border: none;
     background: var(--color-accent, #3b82f6);
-    color: #fff;
+    color: var(--color-on-accent, #fff);
   }
 
   .tool-btn.primary:hover {
@@ -847,7 +847,7 @@
   .pill.active {
     background: var(--color-accent, #3b82f6);
     border-color: transparent;
-    color: #fff;
+    color: var(--color-on-accent, #fff);
   }
 
   .web-notice {

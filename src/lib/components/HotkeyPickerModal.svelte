@@ -284,12 +284,12 @@
   .key-btn.active {
     background: var(--color-accent-violet);
     border-color: var(--color-accent-violet);
-    color: var(--color-bg-primary);
+    color: var(--color-on-violet);
     transform: scale(1.05);
   }
 
   .key-btn.active .key-label {
-    color: var(--color-bg-primary);
+    color: var(--color-on-violet);
   }
 
   /* Automatic hotkey (not custom) — show only border and text color, no fill */
@@ -332,7 +332,7 @@
 
   .btn-reset:hover {
     background: var(--color-accent-cyan);
-    color: var(--color-bg-primary);
+    color: var(--color-on-cyan);
     border-color: var(--color-accent-cyan);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent-cyan) 30%, transparent);
