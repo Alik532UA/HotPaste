@@ -2,6 +2,43 @@
  * HotPaste — Local Ukrainian Fonts (Offline Mode)
  */
 
+/*
+ * Zakon — типовий шрифт. Міністерство культури України та Work.ua,
+ * https://mincult.gov.ua/zakon/ . Лише звичайне й жирне накреслення, тому
+ * кожне покриває свій діапазон ваг.
+ */
+@font-face {
+  font-family: "Zakon";
+  src: url("/fonts/Zakon-Regular.woff2") format("woff2");
+  font-weight: 1 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zakon";
+  src: url("/fonts/Zakon-Italic.woff2") format("woff2");
+  font-weight: 1 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zakon";
+  src: url("/fonts/Zakon-Bold.woff2") format("woff2");
+  font-weight: 501 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zakon";
+  src: url("/fonts/Zakon-BoldItalic.woff2") format("woff2");
+  font-weight: 501 900;
+  font-style: italic;
+  font-display: swap;
+}
+
 /* e-Ukraine */
 @font-face {
   font-family: "e-Ukraine";

@@ -66,6 +66,7 @@
   ];
 
   const allFontOptions = [
+    { id: "Zakon", label: "Zakon", fontFamily: "Zakon", originIcon: ICONS.UA },
     { id: "Inter", label: "Inter", fontFamily: "Inter", originIcon: ICONS.SWE },
     { id: "e-Ukraine", label: "e-Ukraine", fontFamily: "e-Ukraine", originIcon: ICONS.UA },
     { id: "KyivType Sans Local", label: "KyivType", fontFamily: "KyivType Sans Local", originIcon: ICONS.UA },

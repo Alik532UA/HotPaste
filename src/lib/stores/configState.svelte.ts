@@ -4,6 +4,7 @@
 
 import { DEFAULT_CONFIG, type AppConfig } from "../types";
 import { storage } from "../services/storage";
+import { restoreConfig } from "../utils/fontMigration";
 import { getWinVK } from "../utils/keyboardLayout";
 import { hotkeyProblem } from "../utils/globalHotkey";
 import { invoke } from "@tauri-apps/api/core";
@@ -135,7 +136,7 @@ function loadConfig(): AppConfig {
   try {
     const stored = storage.get("hotpaste-config");
     if (stored) {
-      return { ...DEFAULT_CONFIG, ...JSON.parse(stored) };
+      return restoreConfig(JSON.parse(stored));
     }
   } catch {
     // ignore parse errors
