@@ -172,6 +172,10 @@
 
 <style>
     .empty-state {
+        /* DynamicBackground стоїть у DOM нижче й має z-index: 0: без власного
+           шару вітальний екран опиняється під суцільним фоном і не видний. */
+        position: relative;
+        z-index: 1;
         display: flex;
         align-items: center;
         justify-content: center;
