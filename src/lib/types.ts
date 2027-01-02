@@ -270,8 +270,6 @@ export interface AppConfig {
   fontTxt: string;
   /** Font family for hotkey badges and buttons */
   fontHotkey: string;
-  /** Which change of default fonts this config has already been through. */
-  fontsVersion: number;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -282,11 +280,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   toggleModeHotkey: "space",
   autostartEnabled: true,
   triggerKey: "Win",
-  fontFamily: "Zakon",
-  fontMd: "Zakon",
+  fontFamily: "e-Ukraine",
+  fontMd: "Arsenal",
   fontTxt: "IBM Plex Mono",
   fontHotkey: "Cascadia Mono",
-  fontsVersion: 1,
 };
 
 /** Config filename used in each tab directory */
