@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "HotPaste",
-  "version": "0.1.160",
+  "version": "../package.json",
   "identifier": "com.hotpaste.app",
   "build": {
     "frontendDist": "../dist",
@@ -34,7 +34,10 @@
   },
   "plugins": {
     "fs": {},
-    "shell": {}
+    "shell": {},
+    "updater": {
+      "pubkey": ""
+    }
   },
   "bundle": {
     "active": true,

@@ -10,60 +10,42 @@ try {
     const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
     const version = pkg.version;
 
-    // 2. Оновлюємо src-tauri/tauri.conf.json (Tauri Config)
+    // 2. src-tauri/tauri.conf.json: лишаємо `"version": "../package.json"` (TAURI-VERSION-SOURCE).
+    //    Переписуємо лише якщо хтось повернув числовий літерал.
     const tauriPath = "src-tauri/tauri.conf.json";
     if (fs.existsSync(tauriPath)) {
         const tauri = JSON.parse(fs.readFileSync(tauriPath, "utf8"));
-        // Tauri v2 structure might differ slightly, but let's stick to the plan
-        if (tauri.version !== undefined) tauri.version = version;
-        if (tauri.package) tauri.package.version = version;
-        fs.writeFileSync(tauriPath, JSON.stringify(tauri, null, 2));
+        if (tauri.version !== "../package.json" || tauri.package) {
+            tauri.version = "../package.json";
+            delete tauri.package;
+            fs.writeFileSync(tauriPath, JSON.stringify(tauri, null, 2));
+        }
     }
 
-    // 3. Оновлюємо src-tauri/Cargo.toml (Rust Version)
+    // 3. Оновлюємо src-tauri/Cargo.toml (Rust Version) і Cargo.lock без обовʼязкового cargo в PATH.
     const cargoPath = "src-tauri/Cargo.toml";
     if (fs.existsSync(cargoPath)) {
         let cargo = fs.readFileSync(cargoPath, "utf8");
         cargo = cargo.replace(/^version = ".*"/m, `version = "${version}"`);
         fs.writeFileSync(cargoPath, cargo);
-        
+
         /*
-         * СИНХРОНІЗАЦІЯ Cargo.lock — і чому тут тепер ДВА шляхи.
+         * СИНХРОНІЗАЦІЯ Cargo.lock без запуску `cargo`.
          *
-         * Доти був один: `cargo update --workspace`, а невдача ловилася в
-         * `catch` і давала попередження «можливо, Rust не встановлено». Рівно
-         * це й ставалося на машині, де `cargo` не в системному PATH (а в
-         * Windows після `rustup` він саме там і не з'являється в усіх
-         * оболонках). Попередження в потоці виводу хука ніхто не читає.
-         *
-         * Наслідок був не косметичний: `Cargo.toml` їхав на нову версію, а
-         * `Cargo.lock` лишався на старій. Збірка з `--locked` — та, що стоїть
-         * у `shell.yml` і в будь-якому відтворюваному релізі — після цього
-         * ПАДАЄ з «cannot update the lock file because --locked was passed».
-         * Тобто кожен коміт, зроблений без cargo в PATH, ламав релізну збірку,
-         * і побачити це можна було лише в CI.
-         *
-         * Запасний шлях не потребує cargo взагалі: версія самого пакета в
-         * lock-файлі — це один рядок під `name = "hotpaste"`, і залежностей
-         * він не стосується. Переписати його текстом безпечно рівно тому, що
-         * дерево залежностей при бампі власної версії не міняється.
+         * У Windows після `rustup` `cargo` не завжди є в PATH усіх оболонок,
+         * тож `Cargo.toml` їхав на нову версію, а `Cargo.lock` лишався на
+         * старій і ламав `cargo build --locked` у CI. Версія власного пакета в
+         * lock-файлі — це один рядок під `name = "hotpaste"`, і дерево
+         * залежностей при її зміні не міняється.
          */
         const cargoLockPath = "src-tauri/Cargo.lock";
-        let locked = false;
-        if (false) {
-            execSync("cd src-tauri && cargo update --workspace --offline", { stdio: "inherit" });
-            locked = true;
-        }
-
-        if (!locked && fs.existsSync(cargoLockPath)) {
+        if (fs.existsSync(cargoLockPath)) {
             const lock = fs.readFileSync(cargoLockPath, "utf8");
             const patched = lock.replace(
                 /(name = "hotpaste"\r?\nversion = )"[^"]*"/,
                 `$1"${version}"`
             );
             if (patched === lock) {
-                // Форма файлу змінилася — мовчати не можна: саме мовчання й
-                // зробило попередню поломку невидимою.
                 console.error("❌ У Cargo.lock не знайдено версії пакета hotpaste.");
                 process.exit(1);
             }

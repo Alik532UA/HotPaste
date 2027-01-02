@@ -2,6 +2,7 @@ export const uk = {
   common: {
     save: "Зберегти",
     cancel: "Скасувати",
+    close: "Закрити",
     delete: "Видалити",
     edit: "Редагувати",
     settings: "Налаштування",

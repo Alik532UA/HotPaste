@@ -5,18 +5,34 @@ const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function focusTrap(node: HTMLElement) {
+  const previouslyFocused =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+
   function getFocusable(): HTMLElement[] {
-    return Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    return Array.from(
+      node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+    ).filter(
+      (el) =>
+        !el.closest("[hidden], [aria-hidden='true']") &&
+        (el.offsetParent !== null || el.getClientRects().length > 0),
+    );
   }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key !== "Tab") return;
 
     const focusableElements = getFocusable();
-    if (focusableElements.length === 0) return;
+    if (focusableElements.length === 0) {
+      e.preventDefault();
+      node.focus();
+      return;
+    }
 
     const firstElement = focusableElements[0];
     const lastElement = focusableElements[focusableElements.length - 1];
+    if (!firstElement || !lastElement) return;
 
     if (e.shiftKey) {
       if (
@@ -49,6 +65,9 @@ export function focusTrap(node: HTMLElement) {
     destroy() {
       clearTimeout(focusTimer);
       node.removeEventListener("keydown", handleKeydown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
     },
   };
 }

@@ -47,9 +47,11 @@ describe("FLUID-SIZING-v10 canon in HotPaste", () => {
     expect(offenders, "Wrap rigid floors in min(Npx, 100%)").toEqual([]);
   });
 
-  it("prefers dvh over bare vh in CSS (FLUID-SIZING-v10 § 3)", () => {
+  it("prefers dvh over bare vh in CSS (FLUID-SIZING-v11 § 3)", () => {
     const offenders: string[] = [];
-    const BARE_VH = /(?<![a-zA-Z0-9_-])(?<![dls])vh\b/;
+    // Попередня регулярка `(?<![a-zA-Z0-9_-])(?<![dls])vh\b` мовчки пропускала
+    // `100vh` і `75vh`, бо цифра перед `vh` підпадала під `[a-zA-Z0-9_-]`.
+    const BARE_VH = /\d+(?:\.\d+)?vh\b/;
     for (const file of files) {
       const text = readFileSync(file, "utf8");
       text.split("\n").forEach((line, idx) => {

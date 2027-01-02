@@ -663,7 +663,7 @@
           class="btn-close"
           onclick={handleClose}
           type="button"
-          aria-label="Close"
+          aria-label={t.common.close}
         >
           <X size={20} />
         </button>
@@ -888,7 +888,7 @@
     border-radius: 22px;
     width: 100%;
     max-width: 1180px;
-    height: min(92vh, 860px);
+    height: min(92dvh, 860px);
     box-shadow: var(--shadow-2xl);
     display: flex;
     flex-direction: column;

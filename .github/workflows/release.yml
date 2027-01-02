@@ -77,9 +77,22 @@ jobs:
       - name: Типи
         run: npm run check
 
+      - name: Лінтинг
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
       - name: Юніт-перевірки
         if: ${{ !cancelled() }}
         run: npm test -- --run
+
+      - name: Збірка вебу і гейт над нею
+        if: ${{ !cancelled() }}
+        run: npm run build && npm run check:build
+
+      - name: Перевірки на Rust
+        if: ${{ !cancelled() }}
+        working-directory: src-tauri
+        run: cargo test --lib
 
       # `--config` НАКЛАДАЄТЬСЯ на основний конфіг, а не замінює його.
       #

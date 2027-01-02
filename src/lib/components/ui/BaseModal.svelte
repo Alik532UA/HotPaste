@@ -7,6 +7,7 @@
   import { X } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { focusTrap } from "../../utils/focusTrap";
+  import { t } from "../../i18n";
 
   interface Props {
     title?: string;
@@ -90,7 +91,7 @@
             <h2 id={titleId} class="default-title">{title}</h2>
           {/if}
         </div>
-        <button type="button" class="close-btn" onclick={onClose} aria-label="Close" data-testid={`btn-modal-close-${testId}`}>
+        <button type="button" class="close-btn" onclick={onClose} aria-label={t.common.close} data-testid={`btn-modal-close-${testId}`}>
           <X size={20} />
         </button>
       </header>
@@ -193,7 +194,7 @@
     padding: 28px;
     display: flex;
     flex-direction: column;
-    max-height: 75vh;
+    max-height: 75dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--color-bg-secondary);

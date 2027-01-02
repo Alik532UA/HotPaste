@@ -56,15 +56,27 @@ describe("релізна збірка знає, звідки брати онов
   it("накладка існує окремо від основного конфігу", () => {
     expect(existsSync(RELEASE_CONF)).toBe(true);
     /*
-     * Налаштування оновлення НЕ в основному конфігу навмисно: разом із
-     * `createUpdaterArtifacts` вони вимагають ключ підпису на кожній
-     * збірці, тобто локальна збірка перестала б працювати без секрету.
+     * Адреси й `createUpdaterArtifacts` живуть у релізній накладці, а основний
+     * конфіг тримає лише порожню заготовку `pubkey` (DESKTOP-TAURI-v11 § 5.1):
+     * без неї безумовно зареєстрований плагін валить `tauri dev` на старті.
      */
     expect(
-      conf.plugins?.updater,
-      "налаштування оновлення переїхали в основний конфіг — тоді локальна " +
+      typeof conf.plugins?.updater?.pubkey,
+      "у основному конфігу немає заготовки plugins.updater.pubkey",
+    ).toBe("string");
+    expect(
+      conf.plugins?.updater?.endpoints ?? [],
+      "адреси оновлення переїхали в основний конфіг",
+    ).toEqual([]);
+    expect(
+      conf.bundle?.createUpdaterArtifacts,
+      "createUpdaterArtifacts переїхав в основний конфіг — тоді локальна " +
         "збірка вимагатиме ключа підпису",
     ).toBeUndefined();
+    expect(
+      conf.version,
+      "версія в основному конфігу має йти з package.json (TAURI-VERSION-SOURCE)",
+    ).toBe("../package.json");
   });
 
   it("адреса latest.json указана", () => {

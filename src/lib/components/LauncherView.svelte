@@ -1237,7 +1237,7 @@
 
   .log-drawer {
     width: min(920px, 100%);
-    max-height: 70vh;
+    max-height: 70dvh;
     display: flex;
     flex-direction: column;
     border-radius: 12px;

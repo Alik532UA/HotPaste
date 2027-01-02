@@ -1,7 +1,7 @@
 {
   "name": "hotpaste",
   "private": true,
-  "version": "0.1.160",
+  "version": "0.1.161",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -16,7 +16,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "dev:tauri": "powershell -Command \"Get-Process HotPaste-dev -ErrorAction SilentlyContinue | Stop-Process -Force; tauri dev --config src-tauri/tauri.conf.dev.json\"",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "prepare": "husky || echo ''",
     "check:build": "node scripts/check-build.mjs",

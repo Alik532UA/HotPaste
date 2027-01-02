@@ -9,19 +9,36 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
 
-/// Показати файл або теку у провіднику. Внутрішня, без перевірок.
+/// Складає безпечний аргумент для `explorer.exe`.
 ///
-/// Не команда: `explorer <рядок>` радо ЗАПУСКАЄ передане, якщо це програма,
-/// тож віддавати цю дію вебвʼю без обмеження шляху не можна. Назовні йде
-/// `reveal_in_project`, і межу перевіряє саме вона.
+/// Тека відкривається як тека, файл лише **виділяється** (`/select,"<шлях>"`),
+/// щоб дія файлу за замовчуванням (`.bat`, `.exe`, `.lnk`, `.url`) не виконувалася
+/// (DESKTOP-TAURI-v11 § 3). Лапки ставляться самі: `explorer` ділить аргумент за комами,
+/// а `"` у шляху Windows заборонена.
+#[cfg(target_os = "windows")]
+fn explorer_argument(path: &str, is_dir: bool) -> String {
+    let quoted = format!("\"{}\"", path);
+    if is_dir {
+        quoted
+    } else {
+        format!("/select,{quoted}")
+    }
+}
+
+/// Показати файл або теку у провіднику. Внутрішня, без перевірки межі.
+///
+/// Тека відкривається як тека, файл лише виділяється (`/select,`).
+/// Назовні йде `reveal_in_project`, і межу перевіряє саме вона.
 #[cfg(target_os = "windows")]
 pub(crate) fn open_path(path: &str) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
+    use std::path::Path;
     use std::process::Command;
     const CREATE_NO_WINDOW: u32 = 0x08000000;
 
+    let argument = explorer_argument(path, Path::new(path).is_dir());
     let _ = Command::new("explorer")
-        .arg(path)
+        .raw_arg(argument)
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -146,4 +163,29 @@ pub(crate) async fn open_local_shortcuts_folder(app: AppHandle) -> Result<(), St
     }
     #[cfg(not(target_os = "windows"))]
     Ok(())
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::explorer_argument;
+
+    #[test]
+    fn файл_тільки_виділяється_а_не_запускається() {
+        assert_eq!(
+            explorer_argument(r"C:\Docs\HotPaste\run-me.bat", false),
+            r#"/select,"C:\Docs\HotPaste\run-me.bat""#
+        );
+        assert_eq!(
+            explorer_argument(r"C:\Docs\HotPaste\a,b.bat", false),
+            r#"/select,"C:\Docs\HotPaste\a,b.bat""#
+        );
+    }
+
+    #[test]
+    fn тека_відкривається_в_лапках_як_тека() {
+        assert_eq!(
+            explorer_argument(r"C:\Docs\HotPaste\tab,1", true),
+            r#""C:\Docs\HotPaste\tab,1""#
+        );
+    }
 }

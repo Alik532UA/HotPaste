@@ -23,7 +23,7 @@ body {
   background: transparent;
   color: var(--color-text-primary);
   line-height: 1.5;
-  min-height: 100vh;
+  min-height: 100dvh;
   transition:
     background 0.3s ease,
     color 0.3s ease;
@@ -115,7 +115,7 @@ html.is-tauri:not(.is-minimal) .app-shell {
 }
 
 .app-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }

@@ -48,8 +48,14 @@ export default defineConfig({
 		 * `--strictPort`: зайнятий порт мусить УПАСТИ, а не тихо зʼїхати на
 		 * наступний. Інакше прогін пішов би на чужий сервер і був би зеленим,
 		 * нічого не перевіривши, — цей порт свій саме тому.
+		 *
+		 * У CI збірку вже виконано й перевірено кроком `check:build`: повторний
+		 * `npm run build` тут перезаписував би `dist/`, і на GitHub Pages поїхала
+		 * б не та збірка, яку перевіряв гейт (CI-DEPLOY-ORDER).
 		 */
-		command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+		command: process.env.CI
+			? `npx vite preview --port ${PORT} --strictPort`
+			: `npm run build && npx vite preview --port ${PORT} --strictPort`,
 		port: PORT,
 		reuseExistingServer: false,
 		timeout: 180_000

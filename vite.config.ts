@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { defineConfig, loadEnv } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { VitePWA } from 'vite-plugin-pwa'
-import pkg from './package.json'
+import pkg from './package.json' with { type: 'json' }
 
 /**
  * ПОЛІТИКА БЕЗПЕКИ ВМІСТУ — одна на обидві оболонки.
@@ -203,6 +203,7 @@ export default defineConfig(({ command, mode }) => {
       output: {
         manualChunks: (id) => {
           if (id.includes('node_modules')) {
+            // Один лінивий чанк іконок: не дробить Workbox precache на 4700 файлів.
             if (id.includes('@lucide/svelte')) return 'vendor-icons';
             if (id.includes('zod')) return 'vendor-validation';
             return 'vendor';

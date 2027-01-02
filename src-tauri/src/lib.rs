@@ -118,29 +118,16 @@ pub fn install_panic_hook() {
 pub fn run() {
     let context = tauri::generate_context!();
     /*
-     * `tauri-plugin-updater` падає панікою ще під час ініціалізації, якщо в
-     * конфігу немає секції `plugins.updater` (вона додається накладкою
-     * `tauri.conf.release.json`). Тож у локальних збірках без цієї накладки
-     * плагін пропускаємо, а фронтенд (`desktopUpdate.ts`) штатно ловить
-     * помилку виклику `check()` і переходить на запасний шлях.
+     * Плагін оновлення реєструється ЗАВЖДИ (DESKTOP-TAURI-v11 § 5.1):
+     * умовна реєстрація робить набір команд різним у dev і release.
+     * Основний `tauri.conf.json` тримає порожню заготовку `plugins.updater.pubkey`,
+     * а адреси й справжній відкритий ключ накладаються з `tauri.conf.release.json`.
      */
-    let has_updater_config = context
-        .config()
-        .plugins
-        .0
-        .get("updater")
-        .is_some_and(|v| v.is_object());
-
-    let mut builder = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_process::init());
-
-    if has_updater_config {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-    }
-
-    builder
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
         // Дозвіл на обрану теку переживає перезапуск. Після `fs`: зберігає її область.

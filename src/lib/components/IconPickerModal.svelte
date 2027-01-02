@@ -1,9 +1,31 @@
-<script lang="ts">
+<script lang="ts" module>
   import type { Component } from "svelte";
   import type { LucideProps } from "@lucide/svelte";
+  import { lucideIconModules } from "./ui/IconRenderer.svelte";
+
+  /**
+   * Спільний реєстр іконок з `IconRenderer.svelte` — без дублювання `import.meta.glob`
+   * і без `import * as LucideIcons` у головному модулі.
+   */
+  function toPascalCase(kebab: string): string {
+    return kebab
+      .split("-")
+      .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+      .join("");
+  }
+
+  const lucidePathByName = new Map<string, string>();
+  for (const path of Object.keys(lucideIconModules)) {
+    const match = /\/([^/]+)\.js$/.exec(path);
+    if (!match) continue;
+    lucidePathByName.set(toPascalCase(match[1]), path);
+  }
+  const ALL_LUCIDE_NAMES = [...lucidePathByName.keys()].sort();
+</script>
+
+<script lang="ts">
   import { getState, closeIconPicker } from "../stores/appState.svelte";
   import { Search, Smile, Upload } from "@lucide/svelte";
-  import * as LucideIcons from "@lucide/svelte";
   import BaseModal from "./ui/BaseModal.svelte";
   import SearchInput from "./ui/SearchInput.svelte";
   import { t } from "../i18n";
@@ -16,21 +38,19 @@
   let activeTab = $state<"lucide" | "emoji">("lucide");
   let activeLucideCategory = $state("all");
   let activeEmojiCategory = $state("smileys");
+  let loadedIcons = $state<Record<string, Component<LucideProps>>>({});
 
-  const LUCIDE = LucideIcons as unknown as Record<string, Component<LucideProps>>;
-  const lucideIconNames = Object.keys(LucideIcons).filter(
-    (name) => name !== "Icon" && name !== "createLucideIcon" && name !== "default" && typeof LUCIDE[name] === "function"
-  );
+  const lucideIconNames = ALL_LUCIDE_NAMES;
 
   const lucideCategories: Record<string, string[]> = {
     all: lucideIconNames,
-    common: ["Star", "Heart", "Home", "Settings", "User", "Bell", "Search", "Check", "X", "Plus", "Minus", "Info", "HelpCircle"].filter((n) => lucideIconNames.includes(n)),
-    ui: ["Layout", "Menu", "MoreHorizontal", "MoreVertical", "Maximize", "Minimize", "ExternalLink", "Share", "Trash", "Edit", "Copy", "Link"].filter((n) => lucideIconNames.includes(n)),
-    files: ["File", "Files", "Folder", "FolderOpen", "FileText", "Image", "Music", "Video", "Archive", "Save", "Cloud", "Download", "Upload"].filter((n) => lucideIconNames.includes(n)),
-    device: ["Monitor", "Smartphone", "Tablet", "Laptop", "Watch", "Tv", "Speaker", "Mic", "Camera", "Battery", "Wifi", "Bluetooth", "Mouse"].filter((n) => lucideIconNames.includes(n)),
-    arrows: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ChevronUp", "ChevronDown", "ChevronLeft", "ChevronRight", "RefreshCw", "RotateCcw"].filter((n) => lucideIconNames.includes(n)),
-    nature: ["Sun", "Moon", "Cloud", "Zap", "Flame", "Droplets", "Wind", "Trees", "Leaf", "Flower2", "Bird", "Bug"].filter((n) => lucideIconNames.includes(n)),
-    tools: ["Hammer", "Wrench", "Cog", "Scissors", "Pencil", "Pen", "Eraser", "Brush", "Palette", "Key"].filter((n) => lucideIconNames.includes(n)),
+    common: ["Star", "Heart", "Home", "Settings", "User", "Bell", "Search", "Check", "X", "Plus", "Minus", "Info", "HelpCircle"].filter((n) => lucidePathByName.has(n)),
+    ui: ["Layout", "Menu", "MoreHorizontal", "MoreVertical", "Maximize", "Minimize", "ExternalLink", "Share", "Trash", "Edit", "Copy", "Link"].filter((n) => lucidePathByName.has(n)),
+    files: ["File", "Files", "Folder", "FolderOpen", "FileText", "Image", "Music", "Video", "Archive", "Save", "Cloud", "Download", "Upload"].filter((n) => lucidePathByName.has(n)),
+    device: ["Monitor", "Smartphone", "Tablet", "Laptop", "Watch", "Tv", "Speaker", "Mic", "Camera", "Battery", "Wifi", "Bluetooth", "Mouse"].filter((n) => lucidePathByName.has(n)),
+    arrows: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ChevronUp", "ChevronDown", "ChevronLeft", "ChevronRight", "RefreshCw", "RotateCcw"].filter((n) => lucidePathByName.has(n)),
+    nature: ["Sun", "Moon", "Cloud", "Zap", "Flame", "Droplets", "Wind", "Trees", "Leaf", "Flower2", "Bird", "Bug"].filter((n) => lucidePathByName.has(n)),
+    tools: ["Hammer", "Wrench", "Cog", "Scissors", "Pencil", "Pen", "Eraser", "Brush", "Palette", "Key"].filter((n) => lucidePathByName.has(n)),
   };
 
   $effect(() => {
@@ -53,17 +73,51 @@
     flags: ["🏁", "🚩", "🎌", "🏴", "🏳️", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️", "🇦🇺", "🇦🇹", "🇧🇪", "🇧🇷", "🇨🇦", "🇨🇭", "🇨🇳", "🇩🇪", "🇩🇰", "🇪🇸", "🇪🇺", "🇫🇮", "🇫🇷", "🇬🇧", "🇬🇷", "🇭🇰", "🇭🇺", "🇮🇩", "🇮🇪", "🇮🇱", "🇮🇳", "🇮🇹", "🇯🇵", "🇰🇷", "🇲🇽", "🇳🇱", "🇳🇴", "🇳🇿", "🇵🇱", "🇵🇹", "🇸🇪", "🇸🇬", "🇹🇷", "🇺🇦", "🇺🇸", "🇻🇳"]
   };
 
-  // Performance: rendering 1500+ SVGs is heavy, but without labels it's much faster.
-  // We'll show all icons in categories, and a large enough chunk for "All" to be usable.
-  const MAX_DISPLAY_ALL = 2000; 
+  // Обмежуємо початкову вибірку без пошуку, щоб не завантажувати ~1500 чанків одразу.
+  const MAX_DISPLAY_ALL = 120;
 
   const filteredLucide = $derived(
     searchQuery.trim() === "" 
       ? (activeLucideCategory === "all" 
           ? lucideIconNames.slice(0, MAX_DISPLAY_ALL) 
           : (lucideCategories[activeLucideCategory] || []))
-      : lucideIconNames.filter(name => name.toLowerCase().includes(searchQuery.toLowerCase()))
+      : lucideIconNames.filter(name => name.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, MAX_DISPLAY_ALL)
   );
+
+  $effect(() => {
+    if (!picker || activeTab !== "lucide") return;
+    let cancelled = false;
+    const missing = filteredLucide.filter((name) => !loadedIcons[name] && lucidePathByName.has(name));
+    if (missing.length === 0) return;
+
+    void Promise.all(
+      missing.map(async (name) => {
+        const path = lucidePathByName.get(name);
+        if (!path) return null;
+        try {
+          const mod = await lucideIconModules[path]();
+          return [name, mod.default] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: Record<string, Component<LucideProps>> = { ...loadedIcons };
+      let changed = false;
+      for (const entry of entries) {
+        if (entry && !next[entry[0]]) {
+          next[entry[0]] = entry[1];
+          changed = true;
+        }
+      }
+      if (changed) loadedIcons = next;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  });
 
   const filteredEmojis = $derived(
     searchQuery.trim() === ""
@@ -174,7 +228,7 @@
       {#if activeTab === "lucide"}
         <div class="icons-grid" data-testid="icons-grid-lucide">
           {#each filteredLucide as name}
-            {@const IconComp = LUCIDE[name]}
+            {@const IconComp = loadedIcons[name]}
             <button 
               type="button"
               class="icon-item" 

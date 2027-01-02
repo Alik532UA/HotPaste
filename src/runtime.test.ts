@@ -221,4 +221,16 @@ describe("конфіг вікна", () => {
         "@tauri-apps/api працюють і без нього",
     ).toBeFalsy();
   });
+
+  it("explorer не отримує голий шлях без /select, для файлів (TAURI-COMMAND-NOT-SHELL)", () => {
+    const pathsRs = withoutComments(
+      readFileSync("src-tauri/src/paths.rs", "utf8"),
+    );
+    expect(
+      pathsRs,
+      "open_path має будувати аргумент через explorer_argument і raw_arg",
+    ).toContain("explorer_argument");
+    expect(pathsRs).toContain("/select,");
+    expect(pathsRs).not.toMatch(/Command::new\("explorer"\)\s*\.arg\(/);
+  });
 });

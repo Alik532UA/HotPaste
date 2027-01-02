@@ -14,7 +14,16 @@ const MIN_LARGE = 3;
 async function setTheme(page: Page, theme: string) {
   await page.addInitScript((t) => {
     try {
-      localStorage.setItem("hotpaste_theme", t);
+      const meta = document.querySelector('meta[name="storage-prefix"]');
+      const configured = meta && meta.getAttribute("content");
+      const prefix =
+        configured && configured !== "__STORAGE_PREFIX__"
+          ? configured
+          : location.hostname === "localhost" ||
+              location.hostname === "127.0.0.1"
+            ? "hotpaste-dev_"
+            : "hotpaste_";
+      localStorage.setItem(prefix + "hp_theme", JSON.stringify(t));
     } catch {
       /* private mode */
     }

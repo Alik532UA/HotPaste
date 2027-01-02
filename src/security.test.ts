@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * SECURITY-v10 § 16 — інваріанти безпеки по джерелах для HotPaste.
+ * SECURITY-v11 § 16 — інваріанти безпеки по джерелах для HotPaste.
  */
 
 const ROOT = process.cwd();
@@ -36,16 +36,23 @@ describe("безпека — джерела", () => {
     expect(sources.length, "сканер шукає не там").toBeGreaterThan(20);
   });
 
-  it("немає eval і подібного (SECURITY-v10 § 13)", () => {
+  it("немає eval, Function, document.write і рядкових таймерів (SECURITY-v11 § 13)", () => {
     const bad = sources.filter((f) =>
-      /\beval\s*\(|new Function\s*\(|document\.write\s*\(/.test(
+      /\beval\s*\(|(?:new\s+)?\bFunction\s*\(|document\.write\s*\(|set(?:Timeout|Interval)\s*\(\s*['"`]/.test(
         withoutComments(read(f)),
       ),
     );
     expect(bad, `заборонені конструкції:\n${bad.join("\n")}`).toEqual([]);
   });
 
-  it("кожен {@html} санітизований або дозволений (SECURITY-v10 § 5.2)", () => {
+  it("санітизатор не підмінений регулярками — використовується DOMPurify (SEC-HTML-SANITIZE)", () => {
+    const sanitizer = read("src/lib/security/sanitize.ts");
+    expect(sanitizer).toContain("DOMPurify");
+    expect(sanitizer).toContain("DOMPurify.sanitize");
+    expect(sanitizer).not.toMatch(/\.replace\s*\(\s*\/<script/);
+  });
+
+  it("кожен {@html} санітизований або дозволений (SECURITY-v11 § 5.2)", () => {
     const bad: string[] = [];
     for (const file of sources.filter((f) => f.endsWith(".svelte"))) {
       for (const match of withoutComments(read(file)).matchAll(

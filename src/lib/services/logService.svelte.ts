@@ -20,11 +20,35 @@ let logs = $state<LogEntry[]>([]);
 let errorCount = $state(0);
 
 const EMAIL_REGEX = /[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g;
+const SECRET_VALUE_REGEX =
+  /\b(AIza[0-9A-Za-z_-]{20,}|AQ\.Ab[0-9A-Za-z_-]{20,}|sk-(?:ant-)?[0-9A-Za-z_-]{16,}|gsk_[0-9A-Za-z_-]{16,}|hf_[0-9A-Za-z_-]{16,}|gh[pousr]_[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g;
 const SENSITIVE_PARAM =
-  /^(token|access_token|code|state|key|api_?key|password|email)$/i;
+  /^(token|access_token|code|state|key|api_?key|password|secret|email)$/i;
 
 export function maskText(str: string): string {
-  return str.replace(EMAIL_REGEX, "***@***.***");
+  return str
+    .replace(EMAIL_REGEX, "***@***.***")
+    .replace(SECRET_VALUE_REGEX, "[REDACTED]");
+}
+
+function scrubValue(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === "string") return maskText(value);
+  if (!value || typeof value !== "object") return value;
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: maskText(value.message),
+      stack: value.stack ? maskText(value.stack) : undefined,
+    };
+  }
+  if (Array.isArray(value)) return value.map((item) => scrubValue(item, seen));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = SENSITIVE_PARAM.test(k) ? "[REDACTED]" : scrubValue(v, seen);
+  }
+  return out;
 }
 
 export function scrubUrl(raw: string): string {
@@ -136,12 +160,15 @@ export const logService = {
     const cat = category.toLowerCase();
     if (cat in logConfig && !logConfig[cat] && level !== "error") return;
 
+    const scrubbedData =
+      data.length > 0 ? data.map((item) => scrubValue(item)) : undefined;
+
     const entry: LogEntry = {
       timestamp: new Date(),
       level,
       category: category.toUpperCase(),
       message: maskText(message),
-      data: data.length > 0 ? data : undefined,
+      data: scrubbedData,
     };
 
     // Add to reactive buffer
@@ -164,14 +191,14 @@ export const logService = {
       }
     }
 
-    // Console output (use masked entry.message)
-    const timeStr = entry.timestamp.toLocaleTimeString();
+    // Console output (use masked entry.message and scrubbed data)
+    const timeStr = entry.timestamp.toLocaleTimeString("uk-UA");
     if (import.meta.env.DEV || level === "error") {
       console.log(
         `%c[${timeStr}] [${entry.level.toUpperCase()}] [${entry.category}] %c${entry.message}`,
         levelStyles[level],
         "color: inherit; font-weight: normal;",
-        ...(data.length > 0 ? data : []),
+        ...(scrubbedData ?? []),
       );
     }
 

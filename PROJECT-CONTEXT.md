@@ -6,20 +6,28 @@
 - **Хостинг**: GitHub Pages + Desktop App (Windows/Linux/macOS).
 - **Стек**: Svelte 5 (Runes), Vite, Tailwind-free Vanilla CSS, VitePWA (`registerType: 'prompt'`).
 
-## 2. Модель версіонування (VERSIONING-v10 § 1 & § 2)
+## 2. Модель версіонування (VERSIONING-v11 § 1 & § 2)
 
-- **Модель бампа**: `npm version <patch|minor|major> --no-git-tag-version` (Версія на реліз).
+- **Модель бампа**: автоматичний `patch` на кожен коміт через `.husky/pre-commit` → `scripts/bump-version.js` (`npm version patch --no-git-tag-version --force`), із синхронізацією `Cargo.toml`, `Cargo.lock` та `public/app-version.json`.
+- **Джерело версії Tauri**: `"version": "../package.json"` у `src-tauri/tauri.conf.json` (`TAURI-VERSION-SOURCE`).
 - **Впровадження версії**: константа `__APP_VERSION__` інжектується через Vite define.
-- **Оновлення клієнта**: VitePWA з `ReloadPrompt` запобігає втраті відкритих даних.
+- **Оновлення клієнта**: VitePWA з `ReloadPrompt` (`registerType: 'prompt'`) запобігає втраті відкритих даних; десктоп — `tauri-plugin-updater` із накладкою `src-tauri/tauri.conf.release.json`.
 
-## 3. CI/CD та дозволи релізів (CI-CD-AND-TOOLS § 1.1)
+## 3. CI/CD та дозволи релізів (CI-CD-AND-TOOLS-v11 § 1.1)
 
-- **Метод деплою**: OIDC GitHub Pages для вебу; окремий реліз-job `tauri-action` у workflow випуску десктопних бінарників.
-- **Виняток прав**: `contents: write` застосовується виключно в релізному job'і збірки та прикріплення артефактів Tauri (записаний виняток CI-CD-AND-TOOLS § 1.1).
+- **Метод деплою**: OIDC GitHub Pages для вебу (`deploy.yml`); окремий реліз-job `tauri-action` у `release.yml` за тегом `v*`; окремий `shell.yml` для перевірки Rust-частини.
+- **Виняток прав**: `contents: write` застосовується виключно в релізному job'і збірки та прикріплення артефактів Tauri (записаний виняток CI-CD-AND-TOOLS-v11 § 1.1).
 
-## 4. Сховище (STORAGE-NAMESPACE-v10 § 1)
+## 4. Сховище (STORAGE-NAMESPACE-v11 § 1)
 
 - **PROJECT_PREFIX**: `hotpaste_` у production, `hotpaste-dev_` у development; спільний із Web Storage, Cache API та IndexedDB.
+
+## 5. Свідомі відхилення від v11
+
+- **Vite SPA замість SvelteKit 3**: розділи `[server]`, `svelteKitConfig`, `#lib`, `src/env.ts`, `SEO`, `CLOUD-DATABASE`, `REALTIME-SESSIONS`, `ANALYTICS`, `AI-PROVIDERS`, `CUSTOM-DOMAIN`, `DEPLOY-ENVIRONMENTS` незастосовні.
+- **Єдине джерело CSP**: `<meta http-equiv="Content-Security-Policy">` генерується у `vite.config.ts` зі SHA-256 інлайн-скриптів і діє в обох оболонках (`tauri.conf.json` має `csp: null`).
+- **Тестова назва скрипта**: `npm test` (замість `test:unit`) лишається для зворотної сумісності з наявними інструкціями.
+- **Fallback `cmd.exe` у `launcher.rs`**: дозволений лише для наявного на диску складного `.cmd`/`.bat` після `canonicalize`; прості скрипти розбираються й запускаються напряму без оболонки.
 
 ## Реєстр префіксів на спільному origin
 

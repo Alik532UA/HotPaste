@@ -2,7 +2,7 @@
   import type { Component } from "svelte";
   import type { LucideProps } from "@lucide/svelte";
 
-  const lucideIconModules = import.meta.glob<{ default: Component<LucideProps> }>(
+  export const lucideIconModules = import.meta.glob<{ default: Component<LucideProps> }>(
     "/node_modules/@lucide/svelte/dist/icons/*.js",
   );
 

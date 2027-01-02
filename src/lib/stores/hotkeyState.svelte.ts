@@ -191,13 +191,16 @@ async function copyCardByHotkey(code: string): Promise<boolean> {
 
 /** Global keydown handler for the whole application */
 function handleGlobalKeydown(event: KeyboardEvent): void {
-  // 1. SYSTEMIC FIX: Robust input detection
-  const target = event.target as HTMLElement;
+  // 1. SYSTEMIC FIX: Robust input detection (HK-TEXT-ENTRY-GUARD)
+  const target = event.target as HTMLElement | null;
   const isInput =
     target &&
+    typeof target.closest === "function" &&
     (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
       target.isContentEditable ||
-      target.closest('input, textarea, [contenteditable="true"]'));
+      target.closest(
+        'input, textarea, select, [role="textbox"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
+      ));
 
   if (isInput || event.defaultPrevented) return;
 
@@ -240,9 +243,15 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     return;
   }
 
-  // Toggle Minimal/Full mode
+  // Toggle Minimal/Full mode (do not swallow Space on interactive controls)
   const toggleConfig = configState.config.toggleModeHotkey;
-  const isSpace = event.code === "Space";
+  const onInteractiveControl =
+    target &&
+    typeof target.closest === "function" &&
+    !!target.closest(
+      'button, a[href], summary, [role="button"], [role="link"]',
+    );
+  const isSpace = event.code === "Space" && !onInteractiveControl;
   const isF11 = event.code === "F11";
 
   const shouldToggle =

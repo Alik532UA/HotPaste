@@ -776,10 +776,10 @@
 
   .snippet-card.editing.maximized {
     position: fixed;
-    top: 5vh;
+    top: 5dvh;
     left: 5vw;
     width: 90vw;
-    height: 90vh;
+    height: 90dvh;
     z-index: 3000;
     background: var(--color-bg-secondary);
     box-shadow: var(--shadow-lg);
