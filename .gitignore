@@ -25,8 +25,15 @@ dist-ssr
 
 # Project-specific
 test-prompts
-.private/
 .read_for_AI/
+# Змінні середовища: будь-який .env*, крім прикладу без значень
+.env*
+!.env.example
+# Локальні секрети Wrangler: .dev.vars і .dev.vars.<середовище>
+.dev.vars
+.dev.vars.*
+# Приватне й локальне: у git не потрапляє нічого з цієї теки
+.private/
 # Playwright
 test-results
 playwright-report

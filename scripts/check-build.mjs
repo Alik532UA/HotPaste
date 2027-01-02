@@ -22,10 +22,11 @@
  *
  * Жодне з трьох не дає видимого симптому на відкритій сторінці.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { loadEnv } from 'vite';
+import { googleKeysIn, secretFormsIn } from './check-build/secret-forms.mjs';
 
 const DIST = 'dist';
 let failures = 0;
@@ -237,6 +238,57 @@ check(
 	/connect-src[^;]*ipc:/.test(csp) && /connect-src[^;]*ipc\.localhost/.test(csp),
 	'у connect-src немає ipc: / http://ipc.localhost — у вікні застосунку жоден ' +
 		'виклик команди не пройде, і жодного видимого повідомлення про це не буде'
+);
+
+// ─── Інлайнові обробники та секрети у бандлі (SECURITY-v11 § 16) ────────────
+
+const walkDist = (dir, out = []) => {
+	for (const name of readdirSync(dir)) {
+		const p = join(dir, name);
+		if (statSync(p).isDirectory()) walkDist(p, out);
+		else out.push(p);
+	}
+	return out;
+};
+
+const distFiles = walkDist(DIST);
+const htmlPages = distFiles.filter((f) => f.endsWith('.html'));
+check('GATE-INLINE-HANDLERS canary: знайдено .html', htmlPages.length > 0, 'у dist/ немає .html');
+
+const ATTR_SRC = String.raw`\s+([^\s=/>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?`;
+const TAG = new RegExp(String.raw`<[a-zA-Z][^\s/>]*((?:${ATTR_SRC})*)\s*/?>`, 'g');
+const ATTR = new RegExp(ATTR_SRC, 'g');
+const RAW_TEXT = /(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2\s*>)/gi;
+
+const inlineHandlerHits = [];
+for (const file of htmlPages) {
+	const cleaned = readFileSync(file, 'utf8').replace(RAW_TEXT, '$1$3');
+	for (const [, attrs = ''] of cleaned.matchAll(TAG)) {
+		for (const [, name = ''] of attrs.matchAll(ATTR)) {
+			if (/^on[a-z]+$/i.test(name)) inlineHandlerHits.push(`${file}: ${name}`);
+		}
+	}
+}
+check(
+	'GATE-INLINE-HANDLERS: немає інлайнових обробників on…',
+	inlineHandlerHits.length === 0,
+	inlineHandlerHits.join('\n')
+);
+
+const textDistFiles = distFiles.filter((f) => !readFileSync(f).subarray(0, 8000).includes(0));
+check('GATE-BUNDLE-SECRETS canary: знайдено текстові файли', textDistFiles.length > 0, 'dist/ порожній');
+
+const bundleSecretHits = [];
+for (const file of textDistFiles) {
+	const text = readFileSync(file, 'utf8');
+	for (const what of secretFormsIn(text)) bundleSecretHits.push(`${file}: ${what}`);
+	for (const key of googleKeysIn(text))
+		bundleSecretHits.push(`${file}: ключ Google ${key.slice(0, 8)}… поза переліком публічних`);
+}
+check(
+	'GATE-BUNDLE-SECRETS: немає секретів у збірці',
+	bundleSecretHits.length === 0,
+	bundleSecretHits.join('\n')
 );
 
 console.log(`check:build: ${checks} перевірок, невдач ${failures}`);

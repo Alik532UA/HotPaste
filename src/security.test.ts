@@ -59,7 +59,7 @@ describe("безпека — джерела", () => {
         /\{@html\s+([^}]+)\}/g,
       )) {
         const expression = match[1];
-        const allowed = /sanitize|JSON\.stringify|[Jj]sonLd|ld\+json/.test(
+        const allowed = /\bsanitize(?:Html|Svg)?\s*\(|\bjsonLdScript\s*\(/.test(
           expression,
         );
         if (!allowed)
